@@ -1,6 +1,6 @@
 # Pulse
 
-Pulse is an API monitoring and uptime tracking platform. It will track HTTP endpoint availability, response time, outages and recovery. Phase 2 provides the React and Express modular monolith scaffold, MongoDB models and cookie-based authentication.
+Pulse is an API monitoring and uptime tracking platform. It will track HTTP endpoint availability, response time, outages and recovery. Phase 3 adds authenticated monitor management to the React and Express modular monolith.
 
 ## Prerequisites
 
@@ -34,10 +34,16 @@ Keep an existing local .env and add missing Phase 2 variables if upgrading. Neve
 | JWT_EXPIRY_SECONDS | Session duration, 86400 (24 hours) |
 | BCRYPT_COST | Password hash cost, 12 |
 | HEALTH_CHECK_RETENTION_DAYS | Health check retention, 30 |
+| MAX_MONITORS_PER_USER | Monitor limit, 20 (configurable from 1 to 20) |
+| ALLOW_DEMO_SERVICE | Development-only exception for http://127.0.0.1:4000/health, false by default |
 | NODE_ENV | development, test or production; production enables Secure cookies |
 | VITE_API_BASE_URL | Client .env API base, http://localhost:5000/api |
 
-Open http://localhost:5173 to register, log in and access the dashboard placeholder. The health endpoint is http://localhost:5000/api/health. The API requires MongoDB at startup and initializes indexes before accepting requests.
+Open http://localhost:5173 to register, log in and manage monitors at /monitors. The health endpoint is http://localhost:5000/api/health. The API requires MongoDB at startup and initializes indexes before accepting requests.
+
+Monitor configuration accepts public HTTP(S) endpoints, with GET as the supported method. DNS validation occurs during creation and URL changes. Monitoring intervals range from 15 to 300 seconds, timeouts from 1000 to 10000 milliseconds, and list pages contain at most 100 records. The maximum monitor count is checked before creation and can be exceeded by concurrent requests.
+
+The demo exception is disabled by default and is available only in development for the exact configured endpoint above. Scheduled checks and network connection security are planned for Phase 4.
 
 ## Commands
 

@@ -34,7 +34,7 @@ Index: `{ email: 1 }` unique. Registration checks for existing email and handles
 | nextCheckAt | Required date, defaults to creation time |
 | createdAt, updatedAt | Mongoose timestamps |
 
-Indexes: `{ userId: 1, createdAt: -1 }` for owned monitors and `{ isPaused: 1, nextCheckAt: 1 }` for future scheduling. Pause is independent of availability. Future updates must validate the complete monitor configuration when changing either latency or timeout.
+Indexes: `{ userId: 1, createdAt: -1 }` for owned monitors and `{ isPaused: 1, nextCheckAt: 1 }` for future scheduling. Pause is independent of availability. Phase 3 validates the complete monitor configuration when changing settings, and uses the document version for optimistic concurrency. Existing history prevents changing the endpoint URL; the API allows a new target only before retained check or incident history exists. Deletion uses retryable child-first cleanup on standalone MongoDB.
 
 ## health_checks
 

@@ -1,5 +1,9 @@
 import mongoose from 'mongoose';
 
+export const MONITOR_DEFAULTS = Object.freeze({
+  intervalSeconds: 30, timeoutMs: 5000, latencyThresholdMs: 500, failureThreshold: 3, recoveryThreshold: 2,
+});
+
 const nonNegativeInteger = { type: Number, min: 0, validate: Number.isInteger, default: 0 };
 const nullableDate = { type: Date, default: null };
 const nullableNumber = { type: Number, min: 0, default: null };
@@ -20,14 +24,14 @@ const schema = new mongoose.Schema({
     },
   },
   method: { type: String, enum: ['GET'], default: 'GET', required: true },
-  intervalSeconds: { type: Number, enum: [15, 30, 60, 120, 300], default: 30, required: true },
-  timeoutMs: { type: Number, min: 1000, max: 10000, default: 5000, required: true },
+  intervalSeconds: { type: Number, enum: [15, 30, 60, 120, 300], default: MONITOR_DEFAULTS.intervalSeconds, required: true },
+  timeoutMs: { type: Number, min: 1000, max: 10000, default: MONITOR_DEFAULTS.timeoutMs, required: true },
   latencyThresholdMs: {
-    type: Number, min: Number.MIN_VALUE, default: 500, required: true,
+    type: Number, min: Number.MIN_VALUE, default: MONITOR_DEFAULTS.latencyThresholdMs, required: true,
     validate: { validator(value) { return value < this.timeoutMs; }, message: 'Latency threshold must be lower than timeout' },
   },
-  failureThreshold: { type: Number, min: 1, max: 5, default: 3, validate: Number.isInteger, required: true },
-  recoveryThreshold: { type: Number, min: 1, max: 3, default: 2, validate: Number.isInteger, required: true },
+  failureThreshold: { type: Number, min: 1, max: 5, default: MONITOR_DEFAULTS.failureThreshold, validate: Number.isInteger, required: true },
+  recoveryThreshold: { type: Number, min: 1, max: 3, default: MONITOR_DEFAULTS.recoveryThreshold, validate: Number.isInteger, required: true },
   status: { type: String, enum: ['UNKNOWN', 'UP', 'DEGRADED', 'DOWN'], default: 'UNKNOWN', required: true },
   isPaused: { type: Boolean, default: false, required: true },
   consecutiveFailures: { ...nonNegativeInteger, required: true },
@@ -38,7 +42,7 @@ const schema = new mongoose.Schema({
   lastResponseTimeMs: nullableNumber,
   lastStatusCode: nullableNumber,
   nextCheckAt: { type: Date, default: Date.now, required: true },
-}, { collection: 'monitors', timestamps: true });
+}, { collection: 'monitors', timestamps: true, optimisticConcurrency: true });
 
 schema.index({ userId: 1, createdAt: -1 });
 schema.index({ isPaused: 1, nextCheckAt: 1 });

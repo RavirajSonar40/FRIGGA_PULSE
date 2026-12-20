@@ -4,6 +4,8 @@ import Login from '../pages/Login.jsx';
 import Register from '../pages/Register.jsx';
 import Dashboard from '../pages/Dashboard.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
+import Monitors from '../pages/Monitors.jsx';
+import MonitorDetails from '../pages/MonitorDetails.jsx';
 
 export default function AppRoutes() {
   return (
@@ -13,6 +15,8 @@ export default function AppRoutes() {
       <Route path="/register" element={<Register />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/monitors" element={<Monitors />} />
+        <Route path="/monitors/:id" element={<MonitorDetails />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

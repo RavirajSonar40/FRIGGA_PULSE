@@ -18,6 +18,8 @@ const schema = z.object({
   JWT_EXPIRY_SECONDS: z.coerce.number().int().positive().max(2592000).default(86400),
   BCRYPT_COST: z.coerce.number().int().min(10).max(15).default(12),
   HEALTH_CHECK_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
+  MAX_MONITORS_PER_USER: z.coerce.number().int().min(1).max(20).default(20),
+  ALLOW_DEMO_SERVICE: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
 });
 
 const result = schema.safeParse(process.env);
