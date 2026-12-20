@@ -1,0 +1,28 @@
+import dotenv from 'dotenv';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+
+dotenv.config({ path: fileURLToPath(new URL('../../../.env', import.meta.url)), quiet: true });
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+  CLIENT_ORIGIN: z.string().default('http://localhost:5173').transform(value => value.split(',').map(origin => origin.trim())).refine(origins => origins.every(origin => {
+    try {
+      const url = new URL(origin);
+      return ['http:', 'https:'].includes(url.protocol) && url.origin === origin;
+    } catch { return false; }
+  }), 'Expected comma-separated HTTP(S) origins'),
+  MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, 'Expected a MongoDB connection URI'),
+  JWT_SECRET: z.string().min(32, 'Use a randomly generated secret of at least 32 characters'),
+  JWT_EXPIRY_SECONDS: z.coerce.number().int().positive().max(2592000).default(86400),
+  BCRYPT_COST: z.coerce.number().int().min(10).max(15).default(12),
+  HEALTH_CHECK_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
+});
+
+const result = schema.safeParse(process.env);
+if (!result.success) {
+  throw new Error('Invalid environment configuration: ' + result.error.issues.map(issue => issue.path.join('.') + ' - ' + issue.message).join('; '));
+}
+
+export const env = result.data;

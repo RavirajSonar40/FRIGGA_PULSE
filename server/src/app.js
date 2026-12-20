@@ -1,0 +1,28 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import cookieParser from 'cookie-parser';
+import { env } from './config/env.js';
+import authRouter from './modules/auth/auth.routes.js';
+import { rejectUntrustedOrigins } from './middleware/origin.js';
+import healthRouter from './routes/health.js';
+import { notFound, errorHandler } from './middleware/errors.js';
+
+export function createApp({ clientOrigin = env.CLIENT_ORIGIN } = {}) {
+  const app = express();
+  const allowedOrigins = Array.isArray(clientOrigin) ? clientOrigin : [clientOrigin];
+  app.use(helmet());
+  app.use(cors({ origin: allowedOrigins, credentials: true }));
+  app.use(rejectUntrustedOrigins(allowedOrigins));
+  if (env.NODE_ENV !== 'test') app.use(morgan((tokens, req, res) => `${tokens.method(req, res)} ${tokens.status(req, res)} ${tokens['response-time'](req, res)} ms`));
+  app.use(express.json({ limit: '32kb' }));
+  app.use(cookieParser());
+  app.use('/api', healthRouter);
+  app.use('/api/auth', authRouter);
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}
+
+export default createApp;
