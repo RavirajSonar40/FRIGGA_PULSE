@@ -15,6 +15,7 @@ Pulse provides confirmed availability, incidents and on-demand check-based analy
 - Scheduling is completion-based rather than fixed-rate; polling intervals, capacity and timeouts affect when the next check executes.
 - The demo service uses loopback and in-memory state and is excluded from production deployment.
 - Check-based uptime estimates the proportion of eligible observations. It cannot infer continuous availability or fill monitoring gaps, and monitors with different check frequencies contribute different sample weights.
+- Frequent manual checks also contribute samples and can bias check-based uptime toward the periods when they were run.
 - P95 is an approximate t-digest percentile. Legacy successes with missing isSlow are classified as unknown rather than retroactively applying current thresholds.
 - Analytics scan retained indexed history on demand; long ranges and larger monitoring volume can increase query cost. The common UTC range is clipped by health-check retention. MongoDB reads are not atomic across monitor, check and incident collections.
 - Excessive gaps (more than twice the interval plus timeout) reset incomplete sequences at the next observation. Confirmed open incidents remain open. Observed incident duration can include unobserved time and cannot establish continuous availability during downtime or pauses.

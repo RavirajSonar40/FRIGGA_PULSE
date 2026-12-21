@@ -16,6 +16,8 @@ JWTs never enter browser storage or response JSON. CORS allows only configured f
 
 Use same-origin deployment with HTTPS in production. All future user-owned resources must be scoped on the server to the authenticated user's ID. Monitor queries must filter by userId, and health checks and incidents must be accessed through monitors owned by that user.
 
+For a simple production deployment, build the Vite client with `VITE_API_BASE_URL=/api`, then run one continuously active Node server. In production Express serves `client/dist` and an extensionless SPA route fallback alongside `/api`. The demo service is not deployed. `CLIENT_ORIGIN` must be the exact HTTPS origin, and Express does not trust forwarded proxy headers unless deployment code explicitly changes that policy. A private managed MongoDB connection and HTTPS reverse proxy are required; serverless or sleeping hosts cannot provide continuous scheduled checks.
+
 ## Monitor management
 
 Express authenticates every monitor endpoint and validates request bodies, IDs and query parameters with Zod. Controllers delegate to the monitor service, which uses only the authenticated user ID in resource queries. Configuration changes use Mongoose optimistic concurrency; pause and resume update only the transitioning state and increment the document version. React uses protected /monitors and /monitors/:id routes and the shared credentialed Axios client.

@@ -3,7 +3,7 @@ import { Activity } from 'lucide-react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
 
-const inputClass = 'mt-1.5 w-full rounded-md border bg-background px-3 py-2.5 text-sm focus:outline-2 focus:outline-ring';
+const inputClass = 'mt-1.5 w-full rounded-md border bg-background px-3 py-2.5 text-sm placeholder:text-muted-foreground/70 aria-[invalid=true]:border-destructive';
 
 export default function AuthForm({ mode }) {
   const registering = mode === 'register';
@@ -14,7 +14,7 @@ export default function AuthForm({ mode }) {
   const [submitting, setSubmitting] = useState(false);
   const pending = useRef(false);
 
-  if (initializing) return <main className="grid min-h-screen place-items-center bg-muted" role="status">Checking session…</main>;
+  if (initializing) return <main className="grid min-h-screen place-items-center bg-background" role="status">Checking session…</main>;
   if (user) return <Navigate to="/dashboard" replace />;
 
   function update(event) {
@@ -51,28 +51,37 @@ export default function AuthForm({ mode }) {
     }
   }
 
-  function field(name, label, type, autoComplete) {
+  function field(name, label, type, autoComplete, hint) {
+    const errorId = `${name}-error`;
+    const hintId = `${name}-hint`;
+    const describedBy = [fields[name] ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
     return (
       <div>
         <label htmlFor={name} className="text-sm font-medium">{label}</label>
         <input id={name} name={name} type={type} value={form[name]} onChange={update}
           autoComplete={autoComplete} className={inputClass}
-          aria-invalid={Boolean(fields[name])} aria-describedby={fields[name] ? `${name}-error` : undefined} />
-        {fields[name] && <p id={`${name}-error`} className="mt-1 text-sm text-destructive">{fields[name]}</p>}
+          aria-invalid={Boolean(fields[name])} aria-describedby={describedBy} />
+        {hint && <p id={hintId} className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+        {fields[name] && <p id={errorId} role="alert" className="mt-1 text-sm text-destructive">{fields[name]}</p>}
       </div>
     );
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-muted px-6 py-10">
-      <section className="w-full max-w-md rounded-xl border bg-card p-8 shadow-sm">
-        <Link to="/" className="mb-7 flex items-center gap-2 text-lg font-semibold"><Activity className="size-6 text-emerald-600" /> Pulse</Link>
-        <h1 className="text-3xl font-bold tracking-tight">{registering ? 'Create your account' : 'Welcome back'}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{registering ? 'Get started with API monitoring.' : 'Sign in to your Pulse account.'}</p>
+    <main className="grid min-h-screen place-items-center bg-background px-4 py-10 sm:px-6">
+      <section className="w-full max-w-md rounded-xl border bg-card p-6 shadow-sm sm:p-8" aria-labelledby="auth-heading">
+        <Link to="/" className="mb-7 inline-flex items-center gap-2 text-lg font-semibold">
+          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Activity className="size-4" aria-hidden="true" /></span>
+          Pulse
+        </Link>
+        <h1 id="auth-heading" className="text-3xl font-bold tracking-tight">{registering ? 'Create your account' : 'Welcome back'}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {registering ? 'Start monitoring API availability, response times and incidents.' : 'Sign in to view your monitors, analytics and incidents.'}
+        </p>
         <form onSubmit={submit} noValidate className="mt-7 space-y-4" aria-busy={submitting}>
           {registering && field('name', 'Name', 'text', 'name')}
-          {field('email', 'Email', 'email', 'email')}
-          {field('password', 'Password', 'password', registering ? 'new-password' : 'current-password')}
+          {field('email', 'Email', 'email', 'email', 'Use the email address for your Pulse account.')}
+          {field('password', 'Password', 'password', registering ? 'new-password' : 'current-password', registering ? 'At least 8 characters.' : undefined)}
           {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
           <button type="submit" disabled={submitting} className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
             {submitting ? 'Please wait…' : registering ? 'Create account' : 'Sign in'}

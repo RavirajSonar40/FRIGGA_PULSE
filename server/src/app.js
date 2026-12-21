@@ -3,6 +3,9 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { env } from './config/env.js';
 import authRouter from './modules/auth/auth.routes.js';
 import monitorRouter from './modules/monitors/monitor.routes.js';
@@ -28,6 +31,16 @@ export function createApp({ clientOrigin = env.CLIENT_ORIGIN, monitoringEngine =
   app.use('/api/monitors', monitorRouter);
   app.use('/api/incidents', incidentRouter);
   app.use('/api/analytics', analyticsRouter);
+  if (env.NODE_ENV === 'production') {
+    const clientDist = fileURLToPath(new URL('../../client/dist/', import.meta.url));
+    const index = path.join(clientDist, 'index.html');
+    if (!existsSync(index)) throw new Error('Production client build missing. Run npm run build first.');
+    app.use(express.static(clientDist, { index: false }));
+    app.use((req, res, next) => {
+      if (req.method === 'GET' && req.path !== '/api' && !req.path.startsWith('/api/') && !path.extname(req.path) && req.accepts('html')) return res.sendFile(index);
+      next();
+    });
+  }
   app.use(notFound);
   app.use(errorHandler);
   return app;

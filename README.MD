@@ -86,6 +86,12 @@ Healthy mode returns HTTP 200 immediately, slow mode returns HTTP 200 after a bo
 | `npm run demo` | Start the loopback demo service (development only) |
 | `docker compose down` | Stop MongoDB while preserving its data volume |
 
+## Production build plan (not deployed)
+
+Use one always-running Node instance behind HTTPS, serving both the built React client and `/api` from the same origin. Configure a private managed MongoDB instance and set `CLIENT_ORIGIN` to the exact public HTTPS origin, `NODE_ENV=production`, a unique random `JWT_SECRET`, `MONGODB_URI`, and `ALLOW_DEMO_SERVICE=false`. Do not deploy the local demo service. Express keeps proxy trust disabled by default; configure the reverse proxy and rate-limit behavior deliberately for the chosen host.
+
+In the build environment, set `VITE_API_BASE_URL=/api` before `npm run build`. Then start the backend with `npm run start -w server`. The backend fails startup if the built `client/dist/index.html` is absent. The host must keep the process running continuously for the in-process scheduler; sleeping or serverless hosting cannot provide scheduled uptime checks. See [architecture](docs/architecture.md) and [security review](docs/security-review.md).
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)
@@ -94,6 +100,7 @@ Healthy mode returns HTTP 200 immediately, slow mode returns HTTP 200 after a bo
 - [Testing](docs/testing.md)
 - [Limitations](docs/limitations.md)
 - [Code0 usage](docs/code0-usage.md)
+- [Security review](docs/security-review.md)
 - [Demo guide](docs/demo-guide.md)
 
 ## Real application screenshots

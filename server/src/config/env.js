@@ -31,4 +31,16 @@ if (!result.success) {
   throw new Error('Invalid environment configuration: ' + result.error.issues.map(issue => issue.path.join('.') + ' - ' + issue.message).join('; '));
 }
 
+if (result.data.NODE_ENV === 'production') {
+  if (result.data.CLIENT_ORIGIN.some(origin => !origin.startsWith('https://'))) {
+    throw new Error('Production CLIENT_ORIGIN must use HTTPS');
+  }
+  if (result.data.JWT_SECRET.toLowerCase().includes('example') || result.data.JWT_SECRET.toLowerCase().includes('changeme')) {
+    throw new Error('Production JWT_SECRET must not use a placeholder');
+  }
+  if (result.data.ALLOW_DEMO_SERVICE) {
+    throw new Error('ALLOW_DEMO_SERVICE must be false in production');
+  }
+}
+
 export const env = result.data;

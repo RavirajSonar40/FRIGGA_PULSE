@@ -1,4 +1,4 @@
-const colors = { HEALTHY: 'bg-emerald-500', DEGRADED: 'bg-amber-500', FAILED: 'bg-red-500', NO_DATA: 'bg-slate-200', UNKNOWN: 'bg-slate-500' };
+const colors = { HEALTHY: 'bg-emerald-500', DEGRADED: 'bg-amber-500', FAILED: 'bg-red-500', NO_DATA: 'bg-slate-600', UNKNOWN: 'bg-slate-400' };
 const names = { HEALTHY: 'Healthy', DEGRADED: 'Slow', FAILED: 'Failures', NO_DATA: 'No data', UNKNOWN: 'Unclassified' };
 
 export default function UptimeBar({ buckets }) {

@@ -72,6 +72,30 @@ Additional failures during the first outage preserved the original incident. A s
 - At viewport widths 375, 768 and 1440 CSS pixels, the document width did not exceed the viewport (375, 753/768 and 1425/1440 respectively). The mobile navigation drawer opened and closed. Browser console error log was empty during the tested workflow.
 - Screenshots in `docs/screenshots/application` are genuine browser captures. The monitor was deleted through the UI; direct database verification found zero monitors, health checks and incidents in the isolated database. That named disposable database was then dropped.
 
+### Phase 7 UI completion re-verification
+
+- Added shared layout components (`Sidebar.jsx`, `Header.jsx`) and UI primitives (`PageHeader`, `EmptyState`, `LoadingState`, `ErrorState`, `TimeRangeSelector`, `ConfirmationDialog`), and adopted them across the dashboard, monitor, incident and auth pages.
+- `PORT=5000 npm test`: 12 test files, 217 tests passed (including the two Phase 8 production-environment tests). `PORT=5000 npm run validate:env`, `npm run build` (Vite 7.3.8) and `npm audit --omit=dev` (0 vulnerabilities) passed.
+- Browser smoke verification against a disposable MongoDB database and the local demo service verified registration, login validation alerts, logout, the empty dashboard, monitor creation, manual check, analytics time-range switching to 1h, pause/resume, the accessible delete dialog (Escape closes it; fits a 375 px viewport), an incident opening and its detail page refreshing live from OPEN to RESOLVED, the incident list, and the mobile navigation drawer.
+- DOM width checks against the viewport: 358/375 px at 375 px, 768/768 px at 768 px and 1423/1440 px at 1440 px, with no horizontal page overflow. Tables scroll inside their own containers. Console network responses were limited to the expected initial unauthenticated `/api/auth/me` 401 and post-deletion monitor-detail refresh 404s; no uncaught JavaScript errors were observed.
+- The disposable smoke database was dropped and the temporary dev servers were stopped. Screenshots in `docs/screenshots/application` remain the genuine captures from the earlier Phase 7 pass and predate this final component and landing-page polish.
+
+## Phase 7 completion and Phase 8 verification
+
+| Scenario | Method | Result |
+| --- | --- | --- |
+| Landing, auth, dashboard, monitors, monitor details, incidents, demo panel | Phase 7 actual browser rendering and screenshots | Passed for the recorded paths. |
+| 375, 768 and 1440 pixel dashboard widths | Phase 7 browser device metrics and DOM width check | No page-level overflow; mobile menu opened and closed. Other pages were not independently measured at every width. |
+| Real healthy, slow and failed responses, incident opening and recovery | Phase 7 browser and Phase 8 live HTTP smoke test | Passed. No fabricated observations. |
+| Backend restart while incident OPEN | Phase 8 isolated MongoDB and real HTTP script | Prior checks, DOWN state and one open incident persisted. Scheduler produced a new actual check after restart; recovery resolved the same incident. |
+| Cross-user ownership | Phase 8 two-account authenticated HTTP script | Twelve foreign resource operations returned 404; strict body validation returned 400 for a supplied `userId`; foreign incident filtering returned an empty list and the foreign overview showed only its own monitor. |
+| Pause, resume, edit, search, deletion and orphan cleanup | Phase 8 live HTTP script and database query | No scheduled checks during a 16.5-second pause; checks resumed, edit/search passed, and zero monitor, `health_checks` and incident records remained after deletion and another scheduler interval. |
+| Production configuration | Isolated production-mode subprocess and Express smoke test | Valid HTTPS configuration accepted; HTTP origin, placeholder JWT secret and demo exception rejected. SPA route returned 200, missing asset 404, and `/api/health` retained its API behavior. |
+
+The second Phase 8 live run passed with 5 checks before restart and 8 checks at the post-recovery analytics read: 4 failed checks, 1 slow success, one resolved incident and 16.072 seconds observed downtime. The uniquely named database was dropped. The script is `server/scripts/verify-phase8.mjs`; run it only against a local test MongoDB and free demo port 4000 using `node --env-file=.env server/scripts/verify-phase8.mjs`. It creates its own isolated database name and removes that database in `finally`.
+
+Some security cases are covered by existing deterministic tests rather than a new browser session: URL/DNS/redirect protections, worker capacity, journal partial-write reconciliation, state-machine transitions, ownership and analytics aggregation. The script does not assert a forced journal write failure across a process restart; the existing integration tests exercise reconciliation fault windows. No production deployment was performed.
+
 - Vitest: 11 test files, 215 tests passed, including all 201 prior tests. Added deterministic aggregation and utility tests for successful, failed, slow, excluded and absent observations, approximate P95, historical classification, ranges and partial UTC buckets, retention, incident durations/delays, ownership, deleted monitors, paused history, stable check IDs and failed publication reconciliation.
 - Environment validation, production build (5.97 s) and dependency audit passed. The chart bundle is lazy-loaded; npm audit reported zero vulnerabilities.
 - Live smoke verification used the existing demo service, an isolated database and manual checks with scheduled polling disabled to keep the sample set deterministic.
