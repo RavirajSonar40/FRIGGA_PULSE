@@ -41,6 +41,10 @@ const schema = new mongoose.Schema({
   lastCheckedAt: nullableDate,
   lastResponseTimeMs: nullableNumber,
   lastStatusCode: nullableNumber,
+  lastCheckSuccess: { type: Boolean, default: null },
+  lastCheckSlow: { type: Boolean, default: null },
+  lastErrorType: { type: String, default: null },
+  pendingObservation: { type: mongoose.Schema.Types.Mixed, default: null, select: false },
   nextCheckAt: { type: Date, default: Date.now, required: true },
 }, { collection: 'monitors', timestamps: true, optimisticConcurrency: true });
 

@@ -64,20 +64,47 @@ Returns HTTP 200 with `{ monitors: [], pagination: { page, limit, total, totalPa
 
 ### GET /api/monitors/:id
 
-Returns HTTP 200 with `{ monitor }` including configuration and current state. History and analytics remain separate future features.
+Returns HTTP 200 with `{ monitor }` including configuration, confirmed availability and latest observation fields (lastCheckedAt, lastResponseTimeMs, lastStatusCode, lastCheckSuccess, lastCheckSlow, lastErrorType). History is exposed separately below.
 
 ### PATCH /api/monitors/:id
 
-Accepts a nonempty subset of the creation configuration fields. The merged configuration is validated, and a changed URL is revalidated. Changing interval schedules the next check one new interval from now. Name-only changes preserve monitoring state. Changing the endpoint before history exists resets monitoring state to UNKNOWN, counters to zero and check information to null; it schedules an immediate check unless the interval also changes. A URL change with retained health check or incident history returns 409; create a new monitor for the new endpoint. A concurrent configuration change can also return 409. Returns HTTP 200 with `{ monitor }`.
+Accepts a nonempty subset of the creation configuration fields. The merged configuration is validated, and a changed URL is revalidated. Changing interval schedules the next check one new interval from now. Changes to interval, timeout, latency, failure or recovery thresholds reset incomplete tracking while preserving confirmed availability and incidents. Name-only changes preserve monitoring state. Changing the endpoint before history exists resets monitoring state to UNKNOWN, counters to zero and check information to null; it schedules an immediate check unless the interval also changes. A URL change with retained health check or incident history returns 409; create a new monitor for the new endpoint. A concurrent configuration change can also return 409. Returns HTTP 200 with `{ monitor }`.
 
 ### POST /api/monitors/:id/pause
 
-Returns HTTP 200 with `{ monitor }`. Sets isPaused to true; the availability status, check schedule, counters and incidents are preserved. Repeated requests leave an already paused monitor intact.
+Returns HTTP 200 with `{ monitor }`. Sets isPaused to true; confirmed availability, current check schedule and incidents are preserved, and incomplete failure/recovery tracking is reset on the transition. In-flight checks are cancelled before persistence or allowed to finish persistence before pausing. Repeated requests leave an already paused monitor intact.
 
 ### POST /api/monitors/:id/resume
 
-Returns HTTP 200 with `{ monitor }`. Sets isPaused to false and schedules an immediate check when transitioning from paused. Repeated requests on an active monitor preserve its schedule.
+Returns HTTP 200 with `{ monitor }`. Sets isPaused to false, resets tracking and schedules an immediate check when transitioning from paused. Repeated requests on an active monitor preserve its schedule and tracking.
 
 ### DELETE /api/monitors/:id
 
-Returns HTTP 204 after deleting owned monitor history and the monitor. Returns 404 for missing or foreign resources. Child deletions precede the parent deletion and are retryable; a database failure returns 500 and may already have removed some history. A retry can complete cleanup while the parent remains. This standalone deployment has no multi-collection transaction guarantee.
+Returns HTTP 204 after cancelling or awaiting in-flight monitoring and deleting owned monitor history and the monitor. Returns 404 for missing or foreign resources. Child deletions precede the parent deletion and are retryable; a database failure returns 500 and may already have removed some history. A retry can complete cleanup while the parent remains. This standalone deployment has no multi-collection transaction guarantee.
+
+### POST /api/monitors/:id/check
+
+Requires authentication and ownership. Executes the same checks as scheduled jobs and returns HTTP 201 with `{ check }` after normal persistence. The check contains monitorId, success, isSlow, statusCode, responseTimeMs, checkedAt, errorType, errorMessage and expiresAt. Target HTTP errors (including 503) and network/security failures are monitoring observations and can return HTTP 201 with success=false. An internal engine or database failure returns an API error rather than a target outage record.
+
+- 400: Invalid monitor ID.
+- 401: Authentication required.
+- 404: Missing or foreign monitor.
+- 409: Paused, executing, being modified, or cancelled check.
+- 429: Shared capacity exhausted or manual rate limit (20 per user per minute).
+- 503: Engine stopping.
+
+### GET /api/monitors/:id/checks
+
+Requires authentication and ownership. Query parameters page (default 1, maximum 1000000) and limit (default 10, maximum 100). Returns HTTP 200 with `{ checks, pagination: { page, limit, total, totalPages } }`, newest checkedAt and _id first. Each check contains sanitized diagnostics. No raw network error text, request secrets or body data are returned.
+
+HTTP 2xx is successful, including slow responses above the configured latency threshold. HTTP 3xx is classified HTTP_REDIRECT, 4xx/5xx HTTP_ERROR, and non-HTTP failures use TIMEOUT, DNS_ERROR, CONNECTION_REFUSED, CONNECTION_RESET, TLS_ERROR, SSRF_BLOCKED or NETWORK_ERROR. Consecutive target failures and recovery observations drive incident transitions. SSRF_BLOCKED preserves confirmed availability and clears incomplete tracking.
+
+## Incident history
+
+All endpoints require authentication. List requests support page (default 1, maximum 1000000), limit (default 10, maximum 100), status (OPEN or RESOLVED), and sort (newest or oldest, default newest). Sorting uses startedAt and _id in matching directions.
+
+- GET /api/incidents additionally accepts monitorId. Returns HTTP 200 with `{ incidents, pagination: { page, limit, total, totalPages } }`. An unowned monitor filter returns an empty collection.
+- GET /api/incidents/:id returns HTTP 200 with `{ incident }`, or 404 for missing or foreign incidents.
+- GET /api/monitors/:id/incidents returns a paginated collection for an owned parent, or 404 for missing or foreign monitors.
+
+Each incident includes reason, status, startedAt, detectedAt, recoveredAt, resolvedAt, downtimeSeconds and monitor information containing _id, name and sanitized endpoint origin. The server validates ObjectId and query parameters; invalid input returns 400.

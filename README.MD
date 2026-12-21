@@ -1,6 +1,6 @@
 # Pulse
 
-Pulse is an API monitoring and uptime tracking platform. It will track HTTP endpoint availability, response time, outages and recovery. Phase 3 adds authenticated monitor management to the React and Express modular monolith.
+Pulse is an API monitoring and uptime tracking platform. Phase 5 adds confirmed availability, consecutive outage/recovery detection and incident history to real scheduled and manual monitoring.
 
 ## Prerequisites
 
@@ -36,14 +36,40 @@ Keep an existing local .env and add missing Phase 2 variables if upgrading. Neve
 | HEALTH_CHECK_RETENTION_DAYS | Health check retention, 30 |
 | MAX_MONITORS_PER_USER | Monitor limit, 20 (configurable from 1 to 20) |
 | ALLOW_DEMO_SERVICE | Development-only exception for http://127.0.0.1:4000/health, false by default |
+| MONITORING_ENABLED | Enable scheduled monitoring, true by default (manual checks remain available) |
+| MONITOR_POLL_INTERVAL_MS | Scheduler polling frequency, 1000 (100–60000 ms) |
+| MONITOR_MAX_CONCURRENCY | Shared scheduled/manual worker limit, 5 (1–50) |
+| MONITOR_SHUTDOWN_TIMEOUT_MS | Deadline for stopping monitoring work, 15000 (1000–60000 ms) |
 | NODE_ENV | development, test or production; production enables Secure cookies |
 | VITE_API_BASE_URL | Client .env API base, http://localhost:5000/api |
 
-Open http://localhost:5173 to register, log in and manage monitors at /monitors. The health endpoint is http://localhost:5000/api/health. The API requires MongoDB at startup and initializes indexes before accepting requests.
+Open http://localhost:5173 to register, log in, manage monitors at /monitors and view incidents at /incidents. The health endpoint is http://localhost:5000/api/health. The API requires MongoDB at startup and initializes indexes before accepting requests.
 
-Monitor configuration accepts public HTTP(S) endpoints, with GET as the supported method. DNS validation occurs during creation and URL changes. Monitoring intervals range from 15 to 300 seconds, timeouts from 1000 to 10000 milliseconds, and list pages contain at most 100 records. The maximum monitor count is checked before creation and can be exceeded by concurrent requests.
+Monitor configuration accepts public HTTP(S) endpoints, with GET as the supported method. DNS validation occurs during creation, URL changes and before each outgoing check. The interval of 15–300 seconds is the delay after check completion before the next eligible check. Timeouts from 1000 to 10000 milliseconds include DNS resolution, connection, TLS and response headers. List pages contain at most 100 records. The maximum monitor count is checked before creation and can be exceeded by concurrent requests.
 
-The demo exception is disabled by default and is available only in development for the exact configured endpoint above. Scheduled checks and network connection security are planned for Phase 4.
+Pulse supports one running backend instance. Scheduled and manual checks share an in-process capacity limit and per-monitor execution coordination. Database writes use standalone MongoDB and are not multi-collection atomic.
+
+Confirmed availability changes to UP or DEGRADED on successful checks unless a DOWN monitor still needs recovery confirmation. Consecutive target failures open an incident at the configured threshold. Consecutive healthy or slow successes resolve the outage. Pauses, relevant configuration edits and excessive gaps reset incomplete sequences. Incident downtime is based on observed timestamps and may include unobserved periods.
+
+## Local demo service
+
+The demo service is a development-only fixture bound to 127.0.0.1:4000. In a separate terminal:
+
+```powershell
+npm run demo
+```
+
+Set `ALLOW_DEMO_SERVICE=true` in the root .env and restart Pulse, or set the environment variable before starting it. Create a monitor at `http://127.0.0.1:4000/health`. The exception is unavailable in production and applies only to that endpoint.
+
+Switch modes from PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post http://127.0.0.1:4000/mode/healthy
+Invoke-RestMethod -Method Post http://127.0.0.1:4000/mode/slow -ContentType application/json -Body '{"delayMs":1500}'
+Invoke-RestMethod -Method Post http://127.0.0.1:4000/mode/down
+```
+
+Healthy mode returns HTTP 200 immediately, slow mode returns HTTP 200 after a bounded delay (100–15000 ms, default 1500), and down mode returns HTTP 503. Mode state lives in memory. Open a monitor's details page to run a manual check and see actual history.
 
 ## Commands
 
@@ -53,6 +79,7 @@ The demo exception is disabled by default and is available only in development f
 | `npm run validate:env` | Validate backend configuration |
 | `npm test` | Run Vitest and Supertest tests against a dedicated test database |
 | `npm run build` | Build the production frontend |
+| `npm run demo` | Start the loopback demo service (development only) |
 | `docker compose down` | Stop MongoDB while preserving its data volume |
 
 ## Documentation

@@ -182,11 +182,11 @@ describe('Monitor management', () => {
     const incident = await history(monitor._id, 'incident');
     const pause = await first.post(`/api/monitors/${monitor._id}/pause`);
     expect(pause.status).toBe(200);
-    expect(pause.body.monitor).toMatchObject({ isPaused: true, status: 'DOWN', consecutiveFailures: 3 });
+    expect(pause.body.monitor).toMatchObject({ isPaused: true, status: 'DOWN', consecutiveFailures: 0 });
     const again = await first.post(`/api/monitors/${monitor._id}/pause`);
     expect(again.body.monitor.updatedAt).toBe(pause.body.monitor.updatedAt);
     const resume = await first.post(`/api/monitors/${monitor._id}/resume`);
-    expect(resume.body.monitor).toMatchObject({ isPaused: false, status: 'DOWN', consecutiveFailures: 3 });
+    expect(resume.body.monitor).toMatchObject({ isPaused: false, status: 'DOWN', consecutiveFailures: 0 });
     expect(Math.abs(Date.now() - new Date(resume.body.monitor.nextCheckAt).getTime())).toBeLessThan(5000);
     const active = await first.post(`/api/monitors/${monitor._id}/resume`);
     expect(active.body.monitor.nextCheckAt).toBe(resume.body.monitor.nextCheckAt);

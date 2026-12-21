@@ -14,18 +14,27 @@ export async function details(req, res) {
 }
 
 export async function update(req, res) {
-  res.json({ monitor: await service.updateMonitor(req.user.id, req.validatedId, req.validatedBody) });
+  res.json({ monitor: await service.updateMonitor(req.user.id, req.validatedId, req.validatedBody, req.app.locals.monitoringEngine) });
 }
 
 export async function pause(req, res) {
-  res.json({ monitor: await service.setPaused(req.user.id, req.validatedId, true) });
+  res.json({ monitor: await service.setPaused(req.user.id, req.validatedId, true, req.app.locals.monitoringEngine) });
 }
 
 export async function resume(req, res) {
-  res.json({ monitor: await service.setPaused(req.user.id, req.validatedId, false) });
+  res.json({ monitor: await service.setPaused(req.user.id, req.validatedId, false, req.app.locals.monitoringEngine) });
 }
 
 export async function remove(req, res) {
-  await service.deleteMonitor(req.user.id, req.validatedId);
+  await service.deleteMonitor(req.user.id, req.validatedId, req.app.locals.monitoringEngine);
   res.sendStatus(204);
+}
+
+export async function check(req, res) {
+  const check = await req.app.locals.monitoringEngine.manual(req.user.id, req.validatedId);
+  res.status(201).json({ check });
+}
+
+export async function history(req, res) {
+  res.json(await service.listHealthChecks(req.user.id, req.validatedId, req.validatedQuery));
 }

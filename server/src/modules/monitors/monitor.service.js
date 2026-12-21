@@ -4,6 +4,9 @@ import { Incident } from '../incidents/incident.model.js';
 import { env } from '../../config/env.js';
 import { validateMonitorUrl } from '../../security/urlValidator.js';
 import { createMonitorSchema } from './monitor.validation.js';
+import { monitoringEngine } from '../../monitoring/monitoringEngine.js';
+import { resetTracking } from '../../monitoring/stateEvaluator.js';
+import { reconcilePendingObservation } from '../../monitoring/observationPersistence.js';
 
 function fail(status, message) {
   throw Object.assign(new Error(message), { status });
@@ -44,7 +47,13 @@ export async function listMonitors(userId, { page, limit, search, status, isPaus
   return { monitors, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }
 
-export async function updateMonitor(userId, id, changes) {
+export async function updateMonitor(userId, id, changes, engine = monitoringEngine) {
+  await getMonitor(userId, id);
+  return engine.coordinate(id, () => applyUpdate(userId, id, changes));
+}
+
+async function applyUpdate(userId, id, changes) {
+  await reconcilePendingObservation(id);
   const monitor = await getMonitor(userId, id);
   const current = Object.fromEntries(Object.keys(createMonitorSchema.shape).map(field => [field, monitor[field]]));
   const merged = createMonitorSchema.safeParse({ ...current, ...changes });
@@ -61,13 +70,17 @@ export async function updateMonitor(userId, id, changes) {
       monitor.set({
         status: 'UNKNOWN', consecutiveFailures: 0, consecutiveSuccesses: 0,
         firstFailureAt: null, firstRecoveryAt: null, lastCheckedAt: null,
-        lastResponseTimeMs: null, lastStatusCode: null, nextCheckAt: new Date(),
+        lastResponseTimeMs: null, lastStatusCode: null, lastCheckSuccess: null,
+        lastCheckSlow: null, lastErrorType: null, nextCheckAt: new Date(),
       });
     }
   }
 
   if (changes.intervalSeconds !== undefined && changes.intervalSeconds !== monitor.intervalSeconds) {
     monitor.nextCheckAt = new Date(Date.now() + changes.intervalSeconds * 1000);
+  }
+  if (['intervalSeconds', 'timeoutMs', 'latencyThresholdMs', 'failureThreshold', 'recoveryThreshold'].some(key => changes[key] !== undefined && changes[key] !== monitor[key])) {
+    monitor.set(resetTracking());
   }
   monitor.set(changes);
   try {
@@ -78,8 +91,15 @@ export async function updateMonitor(userId, id, changes) {
   }
 }
 
-export async function setPaused(userId, id, paused) {
-  const updates = paused ? { isPaused: true } : { isPaused: false, nextCheckAt: new Date() };
+export async function setPaused(userId, id, paused, engine = monitoringEngine) {
+  const monitor = await getMonitor(userId, id);
+  if (monitor.isPaused === paused) return monitor;
+  return engine.coordinate(id, () => applyPaused(userId, id, paused));
+}
+
+async function applyPaused(userId, id, paused) {
+  await reconcilePendingObservation(id);
+  const updates = { ...resetTracking(), isPaused: paused, ...(!paused && { nextCheckAt: new Date() }) };
   const monitor = await Monitor.findOneAndUpdate(
     { ...owned(userId, id), isPaused: !paused },
     { $set: updates, $inc: { __v: 1 } },
@@ -88,11 +108,26 @@ export async function setPaused(userId, id, paused) {
   return monitor ?? getMonitor(userId, id);
 }
 
-export async function deleteMonitor(userId, id) {
+export async function deleteMonitor(userId, id, engine = monitoringEngine) {
+  await getMonitor(userId, id);
+  return engine.coordinate(id, () => removeMonitor(userId, id));
+}
+
+async function removeMonitor(userId, id) {
   const monitor = await getMonitor(userId, id);
   // Retain the parent until both idempotent child deletions succeed so failures can be retried.
   await HealthCheck.deleteMany({ monitorId: monitor.id });
   await Incident.deleteMany({ monitorId: monitor.id });
   const result = await Monitor.deleteOne(owned(userId, id));
   if (!result.deletedCount) fail(404, 'Monitor not found');
+}
+
+export async function listHealthChecks(userId, id, { page, limit }) {
+  await getMonitor(userId, id);
+  const filter = { monitorId: id };
+  const [checks, total] = await Promise.all([
+    HealthCheck.find(filter).sort({ checkedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+    HealthCheck.countDocuments(filter),
+  ]);
+  return { checks, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }

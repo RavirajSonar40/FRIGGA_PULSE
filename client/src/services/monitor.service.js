@@ -8,4 +8,6 @@ export const monitorService = {
   async pause(id) { return (await api.post(`/monitors/${id}/pause`, {})).data.monitor; },
   async resume(id) { return (await api.post(`/monitors/${id}/resume`, {})).data.monitor; },
   async remove(id) { await api.delete(`/monitors/${id}`); },
+  async check(id) { return (await api.post(`/monitors/${id}/check`, {}, { timeout: 30000 })).data.check; },
+  async history(id, params, signal) { return (await api.get(`/monitors/${id}/checks`, { params, signal })).data; },
 };

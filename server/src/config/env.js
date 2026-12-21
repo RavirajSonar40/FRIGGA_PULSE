@@ -20,6 +20,10 @@ const schema = z.object({
   HEALTH_CHECK_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
   MAX_MONITORS_PER_USER: z.coerce.number().int().min(1).max(20).default(20),
   ALLOW_DEMO_SERVICE: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+  MONITORING_ENABLED: z.enum(['true', 'false']).default('true').transform(value => value === 'true'),
+  MONITOR_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(60000).default(1000),
+  MONITOR_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
+  MONITOR_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
 });
 
 const result = schema.safeParse(process.env);

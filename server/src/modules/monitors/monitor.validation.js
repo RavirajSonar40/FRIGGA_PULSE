@@ -29,6 +29,10 @@ export const createMonitorSchema = configuration.extend({
 export const updateMonitorSchema = configuration.partial().refine(value => Object.keys(value).length > 0, 'Supply at least one configuration field');
 
 const integerQuery = z.string().regex(/^\d+$/).transform(Number);
+export const checkQuerySchema = z.strictObject({
+  page: integerQuery.pipe(z.number().int().min(1).max(1000000)).optional().transform(value => value ?? 1),
+  limit: integerQuery.pipe(z.number().int().min(1).max(100)).optional().transform(value => value ?? 10),
+});
 export const monitorQuerySchema = z.strictObject({
   page: integerQuery.pipe(z.number().int().min(1).max(1000000)).optional().transform(value => value ?? 1),
   limit: integerQuery.pipe(z.number().int().min(1).max(100)).optional().transform(value => value ?? 10),

@@ -6,12 +6,15 @@ import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import authRouter from './modules/auth/auth.routes.js';
 import monitorRouter from './modules/monitors/monitor.routes.js';
+import incidentRouter from './modules/incidents/incident.routes.js';
+import { monitoringEngine as defaultMonitoringEngine } from './monitoring/monitoringEngine.js';
 import { rejectUntrustedOrigins } from './middleware/origin.js';
 import healthRouter from './routes/health.js';
 import { notFound, errorHandler } from './middleware/errors.js';
 
-export function createApp({ clientOrigin = env.CLIENT_ORIGIN } = {}) {
+export function createApp({ clientOrigin = env.CLIENT_ORIGIN, monitoringEngine = defaultMonitoringEngine } = {}) {
   const app = express();
+  app.locals.monitoringEngine = monitoringEngine;
   const allowedOrigins = Array.isArray(clientOrigin) ? clientOrigin : [clientOrigin];
   app.use(helmet());
   app.use(cors({ origin: allowedOrigins, credentials: true }));
@@ -22,6 +25,7 @@ export function createApp({ clientOrigin = env.CLIENT_ORIGIN } = {}) {
   app.use('/api', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/monitors', monitorRouter);
+  app.use('/api/incidents', incidentRouter);
   app.use(notFound);
   app.use(errorHandler);
   return app;

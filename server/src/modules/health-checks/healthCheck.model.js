@@ -6,11 +6,13 @@ const safeMessages = new Set([
   'Request timed out', 'Connection refused', 'DNS lookup failed',
   'Connection reset', 'TLS handshake failed', 'Unexpected HTTP status',
   'Network request failed', 'Health check failed',
+  'Redirect responses are not followed', 'Destination blocked by security policy',
 ]);
 
 const schema = new mongoose.Schema({
   monitorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Monitor', required: true },
   success: { type: Boolean, required: true },
+  isSlow: { type: Boolean, default: false },
   statusCode: { type: Number, default: null, min: 100, max: 599, validate: value => value === null || Number.isInteger(value) },
   responseTimeMs: { type: Number, required: true, min: 0 },
   errorType: { type: String, default: null, trim: true, maxlength: 80, match: /^[A-Za-z0-9_-]+$/ },
@@ -28,6 +30,7 @@ schema.pre('validate', function () {
   }
 });
 schema.index({ monitorId: 1, checkedAt: -1 });
+schema.index({ monitorId: 1, checkedAt: -1, _id: -1 });
 schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const HealthCheck = mongoose.model('HealthCheck', schema);

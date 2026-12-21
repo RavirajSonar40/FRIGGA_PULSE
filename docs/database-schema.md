@@ -31,6 +31,9 @@ Index: `{ email: 1 }` unique. Registration checks for existing email and handles
 | consecutiveFailures, consecutiveSuccesses | Non-negative integers, default 0 |
 | firstFailureAt, firstRecoveryAt, lastCheckedAt | Nullable dates |
 | lastResponseTimeMs, lastStatusCode | Nullable non-negative numbers |
+| lastCheckSuccess, lastCheckSlow | Nullable booleans describing the most recent observation |
+| lastErrorType | Nullable normalized error taxonomy |
+| pendingObservation | Internal journal containing stable check ID, actual observation, proposed state and transition; hidden from ordinary queries |
 | nextCheckAt | Required date, defaults to creation time |
 | createdAt, updatedAt | Mongoose timestamps |
 
@@ -42,6 +45,7 @@ Indexes: `{ userId: 1, createdAt: -1 }` for owned monitors and `{ isPaused: 1, n
 | --- | --- |
 | monitorId | Required ObjectId referencing Monitor |
 | success | Required boolean |
+| isSlow | Boolean, default false; true only for successful checks above the captured latency threshold |
 | statusCode | Nullable integer, HTTP 100–599 |
 | responseTimeMs | Required non-negative number |
 | errorType | Nullable short machine-readable string |
@@ -49,7 +53,7 @@ Indexes: `{ userId: 1, createdAt: -1 }` for owned monitors and `{ isPaused: 1, n
 | checkedAt | Required date |
 | expiresAt | Required date computed from checkedAt plus retention |
 
-Indexes: `{ monitorId: 1, checkedAt: -1 }` and TTL `{ expiresAt: 1 }` with `expireAfterSeconds: 0`. Retention defaults to 30 days via `HEALTH_CHECK_RETENTION_DAYS`. MongoDB deletes expired documents asynchronously. Future uptime analytics are limited to retained history. Response bodies, authorization headers and sensitive request data are excluded from the schema.
+Indexes: `{ monitorId: 1, checkedAt: -1 }`, `{ monitorId: 1, checkedAt: -1, _id: -1 }` for deterministic newest-first history and TTL `{ expiresAt: 1 }` with `expireAfterSeconds: 0`. Retention defaults to 30 days via `HEALTH_CHECK_RETENTION_DAYS`. MongoDB deletes expired documents asynchronously. Future uptime analytics are limited to retained history. Response bodies, authorization headers and sensitive request data are excluded from the schema. A stable check ID and the monitor journal make evaluation retryable across partial writes.
 
 ## incidents
 
@@ -65,4 +69,4 @@ Indexes: `{ monitorId: 1, checkedAt: -1 }` and TTL `{ expiresAt: 1 }` with `expi
 | downtimeSeconds | Nullable non-negative number |
 | createdAt, updatedAt | Mongoose timestamps |
 
-Indexes: `{ monitorId: 1, startedAt: -1 }` and unique `{ monitorId: 1 }` with partial filter `{ status: "OPEN" }`. MongoDB permits only one open incident per monitor and allows multiple resolved incidents.
+Indexes: `{ monitorId: 1, startedAt: -1 }` and unique `{ monitorId: 1 }` with partial filter `{ status: "OPEN" }`. MongoDB permits only one open incident per monitor and allows multiple resolved incidents. Incident identity is stable across retry; observed downtime uses recoveredAt minus startedAt.

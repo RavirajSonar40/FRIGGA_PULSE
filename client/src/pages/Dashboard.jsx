@@ -29,8 +29,9 @@ export default function Dashboard() {
         <section className="mt-10 rounded-xl border bg-card p-8 shadow-sm">
           <h1 className="text-3xl font-bold tracking-tight">Welcome, {user.name}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{user.email}</p>
-          <div className="mt-6 border-t pt-5">
+          <div className="mt-6 flex flex-wrap gap-3 border-t pt-5">
             <Link to="/monitors" className="inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Manage monitors</Link>
+            <Link to="/incidents" className="inline-block rounded-md border px-4 py-2 text-sm font-medium">View incidents</Link>
           </div>
           {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
         </section>
