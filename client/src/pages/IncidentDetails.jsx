@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Activity } from 'lucide-react';
 import IncidentTimeline from '../components/incidents/IncidentTimeline.jsx';
 import { IncidentStatus } from '../components/incidents/IncidentTable.jsx';
 import { incidentService } from '../services/incident.service.js';
@@ -31,8 +30,8 @@ export default function IncidentDetails() {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [id]);
 
-  return <main className="min-h-screen bg-muted px-6 py-10"><div className="mx-auto max-w-3xl">
-    <header className="flex items-center justify-between"><Link to="/dashboard" className="flex items-center gap-2 text-xl font-semibold"><Activity className="size-7 text-emerald-600" /> Pulse</Link><Link to="/incidents" className="text-sm font-medium">All incidents</Link></header>
+  return <main><div>
+    <Link to="/incidents" className="text-sm font-medium text-primary hover:underline">All incidents</Link>
     {loading && <p role="status" className="mt-8 text-sm text-muted-foreground">Loading incident…</p>}
     {error && <p role="alert" className="mt-5 text-sm text-destructive">{error}</p>}
     {!loading && incident && <section className="mt-8 rounded-xl border bg-card p-6 shadow-sm sm:p-8">

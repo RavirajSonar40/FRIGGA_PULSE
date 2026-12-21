@@ -5,3 +5,10 @@ export const api = axios.create({
   timeout: 5000,
   withCredentials: true,
 });
+
+api.interceptors.response.use(response => response, error => {
+  if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/')) {
+    window.dispatchEvent(new Event('pulse:session-expired'));
+  }
+  return Promise.reject(error);
+});

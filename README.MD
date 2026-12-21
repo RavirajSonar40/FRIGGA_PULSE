@@ -1,6 +1,6 @@
 # Pulse
 
-Pulse is an API monitoring and uptime tracking platform. Phase 6 adds check-based uptime, latency, incident analytics and dashboard/monitor visualizations to real scheduled and manual monitoring.
+Pulse is an API monitoring and uptime tracking platform with a dark, responsive operations dashboard, secure HTTP checks, confirmed outage detection, incident timelines and check-based analytics.
 
 ## Prerequisites
 
@@ -61,6 +61,8 @@ The demo service is a development-only fixture bound to 127.0.0.1:4000. In a sep
 npm run demo
 ```
 
+Open `http://127.0.0.1:4000/` for the standalone mode control panel. See the [demo guide](docs/demo-guide.md) for the complete demonstration sequence and spoken walkthrough.
+
 Set `ALLOW_DEMO_SERVICE=true` in the root .env and restart Pulse, or set the environment variable before starting it. Create a monitor at `http://127.0.0.1:4000/health`. The exception is unavailable in production and applies only to that endpoint.
 
 Switch modes from PowerShell:
@@ -92,3 +94,8 @@ Healthy mode returns HTTP 200 immediately, slow mode returns HTTP 200 after a bo
 - [Testing](docs/testing.md)
 - [Limitations](docs/limitations.md)
 - [Code0 usage](docs/code0-usage.md)
+- [Demo guide](docs/demo-guide.md)
+
+## Real application screenshots
+
+Captured from the local browser against a disposable demo database with actual HTTP observations: [dashboard](docs/screenshots/application/dashboard.jpg), [monitor details](docs/screenshots/application/monitor-details.jpg), [open incident](docs/screenshots/application/open-incident.jpg), [resolved incident](docs/screenshots/application/resolved-incident.jpg), [monitors](docs/screenshots/application/monitors.jpg), [mobile dashboard](docs/screenshots/application/mobile-dashboard.jpg), [demo controls](docs/screenshots/application/demo-control-panel.jpg), [landing](docs/screenshots/application/landing.jpg), and [login](docs/screenshots/application/login.jpg).

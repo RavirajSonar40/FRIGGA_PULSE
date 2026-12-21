@@ -1,6 +1,6 @@
 # Limitations
 
-Phase 6 provides confirmed availability, incidents and on-demand check-based analytics. Notifications and production deployment remain future work.
+Pulse provides confirmed availability, incidents and on-demand check-based analytics. Notifications and production deployment remain future work.
 
 - Clearing the browser cookie on logout does not revoke a previously stolen JWT. Tokens expire after the configured duration; each authenticated request checks that the user still exists.
 - SameSite=Lax cookies are intended for same-site deployments; production requires HTTPS and preferably same-origin deployment.

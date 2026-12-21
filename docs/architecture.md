@@ -1,5 +1,7 @@
 # Architecture
 
+The authenticated React routes share `DashboardLayout`, which provides the desktop sidebar, mobile navigation drawer, account controls and page context. The overview, monitor, incident and detail pages call the existing Express API through Axios with cookie credentials. A standalone loopback demo panel serves development controls from the demo service; it changes real HTTP response behavior and is not part of the authenticated product.
+
 Pulse uses a modular monolith with a React client, Express API and MongoDB. Application creation, configuration, database startup and feature modules remain separate. Phase 6 adds on-demand analytics for owned monitors and incidents.
 
 ## Authentication flow

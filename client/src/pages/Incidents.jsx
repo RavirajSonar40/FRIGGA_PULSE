@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity } from 'lucide-react';
 import IncidentTable from '../components/incidents/IncidentTable.jsx';
 import { incidentService } from '../services/incident.service.js';
 import { monitorService } from '../services/monitor.service.js';
@@ -41,8 +40,7 @@ export default function Incidents() {
   }, [filters]);
 
   const change = (key, value) => setFilters(previous => ({ ...previous, [key]: value || undefined, page: 1 }));
-  return <main className="min-h-screen bg-muted px-6 py-10"><div className="mx-auto max-w-5xl">
-    <header className="flex items-center justify-between"><Link to="/dashboard" className="flex items-center gap-2 text-xl font-semibold"><Activity className="size-7 text-emerald-600" /> Pulse</Link><Link to="/monitors" className="text-sm font-medium">Monitors</Link></header>
+  return <main><div>
     <h1 className="mt-9 text-3xl font-bold tracking-tight">Incidents</h1>
     <section className="mt-5 overflow-hidden rounded-xl border bg-card shadow-sm">
       <div className="flex flex-wrap gap-4 p-4">

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Activity } from 'lucide-react';
 import MonitorForm from '../components/monitors/MonitorForm.jsx';
 import StatusBadge from '../components/monitors/StatusBadge.jsx';
 import { monitorService } from '../services/monitor.service.js';
@@ -31,6 +30,7 @@ function MonitorDetailsContent({ id }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [analyticsRevision, setAnalyticsRevision] = useState(0);
   const pending = useRef(false);
 
   useEffect(() => {
@@ -61,6 +61,7 @@ function MonitorDetailsContent({ id }) {
 
   async function update(changes) {
     setMonitor(await monitorService.update(id, changes));
+    setAnalyticsRevision(value => value + 1);
     setEditing(false);
   }
 
@@ -75,6 +76,7 @@ function MonitorDetailsContent({ id }) {
         navigate('/monitors', { replace: true });
       } else if (action === 'check') {
         await monitorService.check(id);
+        setAnalyticsRevision(value => value + 1);
       } else {
         setMonitor(await monitorService[action](id));
       }
@@ -87,12 +89,12 @@ function MonitorDetailsContent({ id }) {
   }
 
   return (
-    <main className="min-h-screen bg-muted px-6 py-10">
-      <div className="mx-auto max-w-3xl">
-        <header className="flex items-center justify-between"><Link to="/dashboard" className="flex items-center gap-2 text-xl font-semibold"><Activity className="size-7 text-emerald-600" /> Pulse</Link><Link to="/monitors" className="text-sm font-medium underline-offset-4 hover:underline">All monitors</Link></header>
+    <main>
+      <div>
+        <Link to="/monitors" className="text-sm font-medium text-primary hover:underline">All monitors</Link>
         {loading && <p role="status" className="mt-8 text-sm text-muted-foreground">Loading monitor…</p>}
-        {error && <p role="alert" className="mt-5 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-        {refreshError && <p role="alert" className="mt-5 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">{refreshError}</p>}
+        {error && <p role="alert" className="mt-5 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">{error}</p>}
+        {refreshError && <p role="alert" className="mt-5 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">{refreshError}</p>}
         {!loading && monitor && <section className="mt-8 rounded-xl border bg-card p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0"><h1 className="break-words text-3xl font-bold tracking-tight">{monitor.name}</h1><p className="mt-2 break-all text-sm text-muted-foreground">{monitor.url}</p></div>
@@ -112,9 +114,9 @@ function MonitorDetailsContent({ id }) {
               <button disabled={busy || confirming} onClick={() => runAction(monitor.isPaused ? 'resume' : 'pause')} className="rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-60">{monitor.isPaused ? 'Resume monitor' : 'Pause monitor'}</button>
               <button disabled={busy || confirming} onClick={() => setConfirming(true)} className="rounded-md border border-red-200 px-4 py-2 text-sm font-medium text-destructive disabled:opacity-60">Delete monitor</button>
             </div>}
-          {confirming && <div role="alert" className="mt-5 rounded-md border border-red-200 bg-red-50 p-4"><p className="text-sm font-medium text-red-800">Delete {monitor.name} and its related records?</p><div className="mt-3 flex gap-2"><button disabled={busy} onClick={() => runAction('delete')} className="rounded-md bg-red-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-60">Confirm deletion</button><button disabled={busy} onClick={() => setConfirming(false)} className="rounded-md border border-red-200 bg-white px-3 py-2 text-sm font-medium">Cancel</button></div></div>}
+          {confirming && <div role="alert" className="mt-5 rounded-md border border-destructive/40 bg-destructive/10 p-4"><p className="text-sm font-medium text-destructive">Delete {monitor.name} and its related records?</p><div className="mt-3 flex gap-2"><button disabled={busy} onClick={() => runAction('delete')} className="rounded-md bg-destructive px-3 py-2 text-sm font-medium text-background disabled:opacity-60">Confirm deletion</button><button disabled={busy} onClick={() => setConfirming(false)} className="rounded-md border bg-card px-3 py-2 text-sm font-medium">Cancel</button></div></div>}
         </section>}
-        {!loading && monitor && <MonitorStats id={id} />}
+        {!loading && monitor && <MonitorStats id={id} refreshKey={analyticsRevision} />}
         {!loading && monitor && <section className="mt-5 rounded-xl border bg-card p-6 shadow-sm sm:p-8">
           <h2 className="text-xl font-semibold">Latest observation</h2>
           <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -142,7 +144,7 @@ function MonitorDetailsContent({ id }) {
                 <td className="whitespace-nowrap px-3 py-3">{new Date(check.checkedAt).toLocaleString()}</td>
                 <td className="px-3 py-3">{observationLabel(check.success, check.isSlow, check.errorType)}</td>
                 <td className="px-3 py-3">{check.statusCode ?? '—'}</td>
-                <td className="whitespace-nowrap px-3 py-3">{check.responseTimeMs} ms</td>
+                <td className="whitespace-nowrap px-3 py-3">{check.responseTimeMs == null ? '—' : `${check.responseTimeMs} ms`}</td>
                 <td className="px-3 py-3">{check.errorType ?? '—'}</td>
               </tr>)}</tbody>
             </table></div>}

@@ -1,8 +1,8 @@
 const styles = {
-  UNKNOWN: 'bg-slate-100 text-slate-700',
-  UP: 'bg-emerald-100 text-emerald-800',
-  DEGRADED: 'bg-amber-100 text-amber-800',
-  DOWN: 'bg-red-100 text-red-800',
+  UNKNOWN: 'bg-slate-400/15 text-slate-200',
+  UP: 'bg-emerald-400/15 text-emerald-300',
+  DEGRADED: 'bg-amber-400/15 text-amber-300',
+  DOWN: 'bg-rose-400/15 text-rose-300',
 };
 
 export default function StatusBadge({ status, isPaused }) {

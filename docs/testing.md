@@ -65,6 +65,13 @@ Additional failures during the first outage preserved the original incident. A s
 
 ## Phase 6 verification
 
+## Combined Phase 7 verification
+
+- `npm run validate:env` passed. `npm test` passed: 11 files, 215 tests. `npm run build` passed with Vite 7.3.8. `npm audit --audit-level=low` reported zero vulnerabilities after network approval. `git diff --check` passed.
+- Browser registration, empty dashboard, monitor creation, UNKNOWN state, scheduled UP, demo slow mode with DEGRADED and 1202.23 ms successful observation, first HTTP 503 with `1 / 2` failures and no incident, second HTTP 503 with DOWN and one OPEN incident, healthy recovery and RESOLVED timeline were observed. The resolved incident showed 22.826 s observed downtime, 7.635 s detection delay and 1.877 s recovery confirmation delay. Browser pause/resume, edit, search, delete, logout and protected route redirect were also observed.
+- At viewport widths 375, 768 and 1440 CSS pixels, the document width did not exceed the viewport (375, 753/768 and 1425/1440 respectively). The mobile navigation drawer opened and closed. Browser console error log was empty during the tested workflow.
+- Screenshots in `docs/screenshots/application` are genuine browser captures. The monitor was deleted through the UI; direct database verification found zero monitors, health checks and incidents in the isolated database. That named disposable database was then dropped.
+
 - Vitest: 11 test files, 215 tests passed, including all 201 prior tests. Added deterministic aggregation and utility tests for successful, failed, slow, excluded and absent observations, approximate P95, historical classification, ranges and partial UTC buckets, retention, incident durations/delays, ownership, deleted monitors, paused history, stable check IDs and failed publication reconciliation.
 - Environment validation, production build (5.97 s) and dependency audit passed. The chart bundle is lazy-loaded; npm audit reported zero vulnerabilities.
 - Live smoke verification used the existing demo service, an isolated database and manual checks with scheduled polling disabled to keep the sample set deterministic.

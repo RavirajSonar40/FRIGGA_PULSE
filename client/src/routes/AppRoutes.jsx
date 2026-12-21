@@ -8,6 +8,7 @@ import Monitors from '../pages/Monitors.jsx';
 import MonitorDetails from '../pages/MonitorDetails.jsx';
 import Incidents from '../pages/Incidents.jsx';
 import IncidentDetails from '../pages/IncidentDetails.jsx';
+import DashboardLayout from '../components/layout/DashboardLayout.jsx';
 
 export default function AppRoutes() {
   return (
@@ -16,11 +17,13 @@ export default function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<ProtectedRoute />}>
+        <Route element={<DashboardLayout />}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/monitors" element={<Monitors />} />
         <Route path="/monitors/:id" element={<MonitorDetails />} />
         <Route path="/incidents" element={<Incidents />} />
         <Route path="/incidents/:id" element={<IncidentDetails />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

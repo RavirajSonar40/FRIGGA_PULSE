@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Activity, Plus } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus } from 'lucide-react';
 import MonitorForm from '../components/monitors/MonitorForm.jsx';
 import MonitorTable from '../components/monitors/MonitorTable.jsx';
 import { useMonitors } from '../hooks/useMonitors.js';
@@ -11,7 +11,8 @@ const filterClass = 'rounded-md border bg-background px-3 py-2 text-sm';
 export default function Monitors() {
   const [filters, setFilters] = useState({ page: 1, limit: 10, search: '', status: undefined, isPaused: undefined, sort: 'newest' });
   const [search, setSearch] = useState('');
-  const [creating, setCreating] = useState(false);
+  const [params] = useSearchParams();
+  const [creating, setCreating] = useState(() => params.get('create') === '1');
   const { data, loading, error, refresh } = useMonitors(filters);
   const navigate = useNavigate();
 
@@ -26,12 +27,8 @@ export default function Monitors() {
 
   const pagination = data?.pagination;
   return (
-    <main className="min-h-screen bg-muted px-6 py-10">
-      <div className="mx-auto max-w-5xl">
-        <header className="flex items-center justify-between">
-          <Link to="/dashboard" className="flex items-center gap-2 text-xl font-semibold"><Activity className="size-7 text-emerald-600" /> Pulse</Link>
-          <Link to="/dashboard" className="text-sm font-medium underline-offset-4 hover:underline">Dashboard</Link>
-        </header>
+    <main>
+      <div>
         <div className="mt-9 flex flex-wrap items-center justify-between gap-4">
           <div><h1 className="text-3xl font-bold tracking-tight">Monitors</h1><p className="mt-1 text-sm text-muted-foreground">Manage the endpoints you want to track.</p></div>
           {!creating && <button onClick={() => setCreating(true)} className="flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"><Plus className="size-4" aria-hidden="true" /> Add monitor</button>}

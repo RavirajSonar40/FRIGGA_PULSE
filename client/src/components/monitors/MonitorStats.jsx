@@ -5,9 +5,9 @@ import UptimeChart from '../charts/UptimeChart.jsx';
 
 const LatencyChart = lazy(() => import('../charts/LatencyChart.jsx'));
 
-export default function MonitorStats({ id }) {
+export default function MonitorStats({ id, refreshKey = 0 }) {
   const [range, setRange] = useState('24h');
-  const { data, loading, error } = useAnalytics(id, range);
+  const { data, loading, error } = useAnalytics(id, range, refreshKey);
   const metrics = data?.metrics;
   return <section className="mt-5 rounded-xl border bg-card p-6 shadow-sm sm:p-8">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Monitoring analytics</h2><RangeSelector value={range} onChange={setRange} /></div>

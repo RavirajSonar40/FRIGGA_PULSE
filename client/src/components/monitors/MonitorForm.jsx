@@ -96,7 +96,7 @@ export default function MonitorForm({ monitor, onSubmit, onCancel }) {
         {field('failureThreshold', 'Failure threshold', 'number', { min: 1, max: 5 })}
         {field('recoveryThreshold', 'Recovery threshold', 'number', { min: 1, max: 3 })}
       </div>
-      {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-3 pt-2">
         <button disabled={submitting} type="submit" className="rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">{submitting ? 'Saving…' : monitor ? 'Save changes' : 'Create monitor'}</button>
         <button disabled={submitting} type="button" onClick={onCancel} className="rounded-md border px-4 py-2.5 text-sm font-medium disabled:opacity-60">Cancel</button>

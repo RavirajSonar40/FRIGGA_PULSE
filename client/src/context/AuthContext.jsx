@@ -16,6 +16,12 @@ export function AuthProvider({ children }) {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    const expire = () => setUser(null);
+    window.addEventListener('pulse:session-expired', expire);
+    return () => window.removeEventListener('pulse:session-expired', expire);
+  }, []);
+
   async function login(data) {
     const user = await authService.login(data);
     setUser(user);
