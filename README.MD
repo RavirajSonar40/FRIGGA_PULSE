@@ -1,71 +1,280 @@
 # Pulse
 
-Pulse is an API monitoring and uptime tracking platform with a dark, responsive operations dashboard, secure HTTP checks, confirmed outage detection, incident timelines and check-based analytics.
+**API monitoring and uptime tracking for public HTTP(S) endpoints.**
 
-## Prerequisites
+Pulse lets users register endpoints, run scheduled health checks, measure response time, confirm availability changes, open incidents after consecutive failures, and review check-based uptime and incident history. It detects availability and performance problems; it does not perform root-cause analysis or automatic remediation.
 
-- Node.js 22.12+ (Node.js 24 recommended) and npm
-- Docker with Docker Compose and a running Docker engine
+## Live demo
+
+- Demo video: [VIDEO LINK]
+- Deployed application: not deployed
+
+## Features
+
+### Auth & security
+
+- Registration, login, logout and session restoration
+- bcrypt password hashing and JWT-in-HTTP-only-cookie sessions
+- Server-side ownership checks, Zod validation, rate limiting, Helmet, CORS and origin rejection
+
+### Monitor management
+
+- Create, list, search, edit, pause, resume and delete monitors
+- Configurable interval, timeout, latency threshold, failure threshold and recovery threshold
+- Public HTTP(S) URL validation and per-user monitor limit
+
+### Health checks & scheduler
+
+- In-process scheduler with completion-based scheduling
+- Manual and scheduled checks share a bounded worker capacity
+- Native Node HTTP(S) checks with DNS validation, IP pinning and a deadline covering DNS through response headers
+- Response-time measurement and slow-success classification
+
+### Incidents
+
+- Consecutive-failure confirmation and incident opening
+- Consecutive-success recovery confirmation and incident resolution
+- Incident list, detail, status filtering and observed downtime/delay timestamps
+
+### Analytics & dashboard
+
+- Dashboard overview and per-monitor analytics
+- 1h, 24h, 7d and 30d ranges; UTC buckets and retention clipping
+- Check-based uptime, latency statistics and approximate P95
+- “No data” states instead of fabricated 100% uptime or zero latency
+
+### UI/UX
+
+- Responsive React dashboard, monitor and incident pages
+- Desktop sidebar and mobile navigation drawer
+- Loading, empty and error states, confirmation dialogs and accessible controls
+- Development-only loopback demo control panel
+
+## Tech stack
+
+| Area | Technology |
+| --- | --- |
+| Frontend | React 19, React Router 7, Vite 7, Axios, Recharts, Tailwind CSS 4 |
+| Backend | Node.js, Express 5 |
+| Database | MongoDB 8 via Mongoose 9 |
+| Auth | bcrypt, JSON Web Tokens, HTTP-only cookies |
+| Testing | Vitest, Supertest |
+| Tooling | npm workspaces, Docker Compose, concurrently |
+| AI tool | Code0 — usage details are pending; see [Code0 usage](docs/code0-usage.md) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser[React client] -->|Axios + cookie| API[Express API]
+    API --> Auth[Auth module]
+    API --> Monitor[Monitor service]
+    API --> Incident[Incident service]
+    API --> Analytics[Analytics service]
+    Auth --> DB[(MongoDB)]
+    Monitor --> DB
+    Incident --> DB
+    Analytics --> DB
+    Scheduler[In-process scheduler] --> Engine[Monitoring engine]
+    Engine --> Checker[HTTP checker]
+    Checker -->|validated public HTTP(S)| Target[Registered endpoint]
+    Engine --> Monitor
+    Engine --> Incident
+    Engine --> DB
+```
+
+### Folder structure
+
+```text
+pulse/
+├── client/                 # React/Vite frontend
+│   └── src/
+│       ├── pages/          # Dashboard, monitors, incidents, auth
+│       ├── components/     # Shared UI and feature components
+│       ├── services/       # Axios API clients
+│       └── hooks/          # Auth, monitor and analytics hooks
+├── server/
+│   ├── src/
+│   │   ├── modules/       # Auth, monitors, incidents, analytics
+│   │   ├── monitoring/    # Scheduler, engine, worker, checker, evaluator
+│   │   ├── security/      # URL validation and session helpers
+│   │   └── server.js      # Database startup and process lifecycle
+│   ├── scripts/           # Disposable Phase 8 verification script
+│   └── tests/             # Unit and integration tests
+├── demo-service/          # Development-only loopback HTTP fixture
+├── docs/                  # Architecture, API, security and verification docs
+└── package.json           # npm workspace scripts
+```
+
+### Scheduled check to incident
+
+1. The scheduler selects due, unpaused monitors that have available shared capacity.
+2. The monitoring worker re-reads the monitor, checks eligibility and reserves its next schedule.
+3. The HTTP checker resolves the hostname again, rejects private/non-public answers, pins a validated address and performs a deadline-bound request.
+4. The worker records the observation and evaluates the state machine against the configured thresholds.
+5. At the failure threshold, the worker stages an incident transition in the monitor’s pending-observation journal.
+6. The worker writes the health check and incident, applies the staged monitor state, and marks the observation analytics-committed.
+7. A partial write leaves the journal for bounded reconciliation on restart or the next eligible action.
+
+```mermaid
+sequenceDiagram
+    participant Scheduler
+    participant Engine
+    participant MongoDB
+    participant Checker
+    participant Target
+    Scheduler->>Engine: Due monitor ID
+    Engine->>MongoDB: Re-read monitor + reserve schedule
+    Engine->>Checker: Run deadline-bound check
+    Checker->>Target: Resolve DNS, pin IP, GET
+    Target-->>Checker: Status + headers
+    Checker-->>Engine: Success/failure observation
+    Engine->>MongoDB: Stage journal + write check
+    Engine->>MongoDB: Open/resolve incident + apply state
+```
+
+### Data relationships
+
+```mermaid
+erDiagram
+    USERS ||--o{ MONITORS : owns
+    MONITORS ||--o{ HEALTH_CHECKS : produces
+    MONITORS ||--o{ INCIDENTS : records
+    USERS {
+        ObjectId _id PK
+    }
+    MONITORS {
+        ObjectId _id PK
+        ObjectId userId FK
+    }
+    HEALTH_CHECKS {
+        ObjectId _id PK
+        ObjectId monitorId FK
+    }
+    INCIDENTS {
+        ObjectId _id PK
+        ObjectId monitorId FK
+    }
+```
+
+## Key design decisions
+
+- **SSRF protection:** URL validation checks protocol, credentials, hostnames and every DNS answer; execution re-resolves and pins a validated address. Redirects are not followed, and the exact loopback demo URL is allowed only in development when explicitly enabled.
+- **Check-based uptime:** Uptime is successful eligible checks divided by eligible checks. Slow successes remain successful, security-blocked observations are excluded, and a range with no data remains “No data.”
+- **Confirmed states:** `UNKNOWN`, `UP`, `DEGRADED` and `DOWN` separate observed result from confirmed availability. A first failure or slow success does not silently rewrite the confirmed state.
+- **Thresholds and resets:** Consecutive failures open an incident only at the configured threshold; consecutive successes resolve it. A failure interrupts recovery, and a gap larger than twice the interval plus timeout resets incomplete counters.
+- **Pending-observation journal:** The monitor stores a durable, stable observation identity and proposed state before child writes. Startup reconciliation retries partial writes without replaying missed intervals or duplicating incidents.
+- **Shared concurrency limit:** Scheduled and manual work use the same process-local capacity and per-monitor coordination, preventing overlap and avoiding an unbounded queue.
+- **Retention cleanup:** Health-check documents expire after `HEALTH_CHECK_RETENTION_DAYS`; analytics and incident queries use the retained data and clip ranges to that limit.
+
+```mermaid
+stateDiagram-v2
+    [*] --> UNKNOWN
+    UNKNOWN --> UP: successful fast check
+    UNKNOWN --> DEGRADED: successful slow check
+    UNKNOWN --> DOWN: failure threshold reached
+    UP --> DEGRADED: successful slow check
+    UP --> DOWN: failure threshold reached
+    DEGRADED --> DOWN: failure threshold reached
+    DOWN --> DOWN: failure or recovery in progress
+    DOWN --> UP: recovery threshold reached after fast success
+    DOWN --> DEGRADED: recovery threshold reached after slow success
+    DOWN --> UNKNOWN: diagnostic/internal failure
+    note right of DOWN
+      A failure interrupts recovery.
+      An excessive observation gap resets
+      incomplete failure/success counters.
+    end note
+```
+
+## Setup and installation
+
+Prerequisites:
+
+- Node.js 22.12.0 or newer and npm
+- MongoDB local via Docker Compose, or a MongoDB Atlas/managed URI
 - Git
 
-## Local setup
-
-From the repository root, run these PowerShell commands for a fresh setup:
+Clone and install:
 
 ```powershell
+git clone https://github.com/RavirajSonar40/FRIGGA_PULSE.git
+Set-Location FRIGGA_PULSE
 npm ci
+```
+
+Create local environment files:
+
+```powershell
 Copy-Item .env.example .env
 Copy-Item client/.env.example client/.env
 $jwtSecret = node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
 (Get-Content .env) -replace '^JWT_SECRET=.*$', "JWT_SECRET=$jwtSecret" | Set-Content .env
+```
+
+Root `.env` variables:
+
+| Variable | Description |
+| --- | --- |
+| `PORT` | API port; example `5000` |
+| `CLIENT_ORIGIN` | Exact comma-separated frontend origin(s); example `http://localhost:5173` |
+| `MONGO_INITDB_ROOT_USERNAME` | Docker MongoDB root username |
+| `MONGO_INITDB_ROOT_PASSWORD` | Docker MongoDB root password |
+| `MONGODB_URI` | MongoDB connection URI, including `authSource=admin` for the Docker example |
+| `JWT_SECRET` | Required random secret of at least 32 characters |
+| `JWT_EXPIRY_SECONDS` | JWT lifetime in seconds; example `86400` |
+| `BCRYPT_COST` | bcrypt cost; example `12` |
+| `HEALTH_CHECK_RETENTION_DAYS` | Health-check TTL in days; example `30` |
+| `MAX_MONITORS_PER_USER` | Per-user monitor limit; example `20` |
+| `ALLOW_DEMO_SERVICE` | Permit only the exact development demo URL; example `false` |
+| `MONITORING_ENABLED` | Enable scheduled polling; example `true` |
+| `MONITOR_POLL_INTERVAL_MS` | Scheduler poll interval; example `1000` |
+| `MONITOR_MAX_CONCURRENCY` | Shared scheduled/manual worker limit; example `5` |
+| `MONITOR_SHUTDOWN_TIMEOUT_MS` | Monitoring shutdown deadline; example `15000` |
+
+The client `.env.example` contains `VITE_API_BASE_URL=http://localhost:5000/api`.
+
+Validate configuration and start local MongoDB:
+
+```powershell
 npm run validate:env
 docker compose up -d
+```
+
+For Atlas or another managed MongoDB, set `MONGODB_URI` in `.env` and skip `docker compose up -d`.
+
+## Running the application
+
+Development mode starts the frontend and backend together:
+
+```powershell
 npm run dev
 ```
 
-Keep an existing local .env and add missing Phase 2 variables if upgrading. Never commit the JWT secret or MongoDB credentials. Set the MongoDB username and password in the root .env and ensure MONGODB_URI matches them. Use URL-encoded credentials in the URI if needed.
+Open `http://localhost:5173`. The API health endpoint is `http://localhost:5000/api/health`.
 
-| Environment variable | Purpose/default |
-| --- | --- |
-| PORT | API port, 5000 |
-| CLIENT_ORIGIN | Comma-separated exact HTTP(S) origins, defaults to http://localhost:5173 |
-| MONGODB_URI | MongoDB connection URI |
-| JWT_SECRET | Required randomly generated secret, at least 32 characters |
-| JWT_EXPIRY_SECONDS | Session duration, 86400 (24 hours) |
-| BCRYPT_COST | Password hash cost, 12 |
-| HEALTH_CHECK_RETENTION_DAYS | Health check retention, 30 |
-| MAX_MONITORS_PER_USER | Monitor limit, 20 (configurable from 1 to 20) |
-| ALLOW_DEMO_SERVICE | Development-only exception for http://127.0.0.1:4000/health, false by default |
-| MONITORING_ENABLED | Enable scheduled monitoring, true by default (manual checks remain available) |
-| MONITOR_POLL_INTERVAL_MS | Scheduler polling frequency, 1000 (100–60000 ms) |
-| MONITOR_MAX_CONCURRENCY | Shared scheduled/manual worker limit, 5 (1–50) |
-| MONITOR_SHUTDOWN_TIMEOUT_MS | Deadline for stopping monitoring work, 15000 (1000–60000 ms) |
-| NODE_ENV | development, test or production; production enables Secure cookies |
-| VITE_API_BASE_URL | Client .env API base, http://localhost:5000/api |
+For a production build:
 
-Open http://localhost:5173 to register, log in, manage monitors at /monitors and view incidents at /incidents. The health endpoint is http://localhost:5000/api/health. The API requires MongoDB at startup and initializes indexes before accepting requests.
+```powershell
+$env:VITE_API_BASE_URL = "/api"
+$env:NODE_ENV = "production"
+npm run build
+npm run start -w server
+```
 
-Monitor configuration accepts public HTTP(S) endpoints, with GET as the supported method. DNS validation occurs during creation, URL changes and before each outgoing check. The interval of 15–300 seconds is the delay after check completion before the next eligible check. Timeouts from 1000 to 10000 milliseconds include DNS resolution, connection, TLS and response headers. List pages contain at most 100 records. The maximum monitor count is checked before creation and can be exceeded by concurrent requests.
+The production backend serves `client/dist` and requires `client/dist/index.html`. Set `CLIENT_ORIGIN` to the exact HTTPS public origin and keep `ALLOW_DEMO_SERVICE=false`.
 
-Pulse supports one running backend instance. Scheduled and manual checks share an in-process capacity limit and per-monitor execution coordination. Database writes use standalone MongoDB and are not multi-collection atomic.
+### Demo service
 
-Confirmed availability changes to UP or DEGRADED on successful checks unless a DOWN monitor still needs recovery confirmation. Consecutive target failures open an incident at the configured threshold. Consecutive healthy or slow successes resolve the outage. Pauses, relevant configuration edits and excessive gaps reset incomplete sequences. Incident downtime is based on observed timestamps and may include unobserved periods.
-
-Dashboard and monitor details support 1h, 24h, 7d and 30d analytics. Uptime is successful eligible checks divided by eligible checks, with slow successes included and security-blocked observations excluded. Missing data is unavailable rather than 100% uptime or zero latency. Latency statistics use successful HTTP observations only; P95 is MongoDB's approximate percentile. All ranges are UTC and limited by configured health-check retention.
-
-## Local demo service
-
-The demo service is a development-only fixture bound to 127.0.0.1:4000. In a separate terminal:
+In a separate terminal:
 
 ```powershell
 npm run demo
 ```
 
-Open `http://127.0.0.1:4000/` for the standalone mode control panel. See the [demo guide](docs/demo-guide.md) for the complete demonstration sequence and spoken walkthrough.
+Set `ALLOW_DEMO_SERVICE=true` in root `.env`, restart the backend, then create a monitor for `http://127.0.0.1:4000/health`. The exception is development-only and limited to that exact URL.
 
-Set `ALLOW_DEMO_SERVICE=true` in the root .env and restart Pulse, or set the environment variable before starting it. Create a monitor at `http://127.0.0.1:4000/health`. The exception is unavailable in production and applies only to that endpoint.
-
-Switch modes from PowerShell:
+Change the real HTTP response:
 
 ```powershell
 Invoke-RestMethod -Method Post http://127.0.0.1:4000/mode/healthy
@@ -73,36 +282,119 @@ Invoke-RestMethod -Method Post http://127.0.0.1:4000/mode/slow -ContentType appl
 Invoke-RestMethod -Method Post http://127.0.0.1:4000/mode/down
 ```
 
-Healthy mode returns HTTP 200 immediately, slow mode returns HTTP 200 after a bounded delay (100–15000 ms, default 1500), and down mode returns HTTP 503. Mode state lives in memory. Open a monitor's details page to run a manual check and see actual history.
+To reproduce an outage, create a monitor with a 15-second interval, 5000 ms timeout, 500 ms latency threshold, failure threshold 2 and recovery threshold 2. Set healthy, wait for `UP`, switch to slow for `DEGRADED`, switch to down and wait for the second failure to open `DOWN`, then restore healthy and wait for two successes to resolve the incident.
 
-## Commands
+## Testing
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the frontend and backend together |
-| `npm run validate:env` | Validate backend configuration |
-| `npm test` | Run Vitest and Supertest tests against a dedicated test database |
-| `npm run build` | Build the production frontend |
-| `npm run demo` | Start the loopback demo service (development only) |
-| `docker compose down` | Stop MongoDB while preserving its data volume |
+Run the server test suite from the repository root:
 
-## Production build plan (not deployed)
+```powershell
+npm test
+```
 
-Use one always-running Node instance behind HTTPS, serving both the built React client and `/api` from the same origin. Configure a private managed MongoDB instance and set `CLIENT_ORIGIN` to the exact public HTTPS origin, `NODE_ENV=production`, a unique random `JWT_SECRET`, `MONGODB_URI`, and `ALLOW_DEMO_SERVICE=false`. Do not deploy the local demo service. Express keeps proxy trust disabled by default; configure the reverse proxy and rate-limit behavior deliberately for the chosen host.
+The current run passed **12 test files and 217 tests**. Coverage includes auth, validation, bcrypt, JWT/cookies, ownership, monitor constraints, URL/DNS/SSRF protections, HTTP execution, scheduler behavior, state transitions, incident persistence, analytics aggregation, retention and production environment checks.
 
-In the build environment, set `VITE_API_BASE_URL=/api` before `npm run build`. Then start the backend with `npm run start -w server`. The backend fails startup if the built `client/dist/index.html` is absent. The host must keep the process running continuously for the in-process scheduler; sleeping or serverless hosting cannot provide scheduled uptime checks. See [architecture](docs/architecture.md) and [security review](docs/security-review.md).
+The app was also verified with browser smoke checks against an isolated database, including registration, session restoration, protected-route behavior, monitor creation/edit/pause/resume/delete, incident opening/recovery, analytics and responsive layouts. The disposable live verification script is:
 
-## Documentation
+```powershell
+node --env-file=.env server/scripts/verify-phase8.mjs
+```
 
-- [Architecture](docs/architecture.md)
-- [API reference](docs/api-reference.md)
-- [Database schema](docs/database-schema.md)
-- [Testing](docs/testing.md)
-- [Limitations](docs/limitations.md)
-- [Code0 usage](docs/code0-usage.md)
-- [Security review](docs/security-review.md)
-- [Demo guide](docs/demo-guide.md)
+Run it only against a local test MongoDB and with port 4000 free. It creates and removes an isolated database. See [testing notes](docs/testing.md).
 
-## Real application screenshots
+## API overview
 
-Captured from the local browser against a disposable demo database with actual HTTP observations: [dashboard](docs/screenshots/application/dashboard.jpg), [monitor details](docs/screenshots/application/monitor-details.jpg), [open incident](docs/screenshots/application/open-incident.jpg), [resolved incident](docs/screenshots/application/resolved-incident.jpg), [monitors](docs/screenshots/application/monitors.jpg), [mobile dashboard](docs/screenshots/application/mobile-dashboard.jpg), [demo controls](docs/screenshots/application/demo-control-panel.jpg), [landing](docs/screenshots/application/landing.jpg), and [login](docs/screenshots/application/login.jpg).
+All `/api/monitors`, `/api/incidents` and `/api/analytics` routes require the session cookie.
+
+| Method | Path | Purpose | Auth |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | API health check | No |
+| `POST` | `/api/auth/register` | Register and create session | No |
+| `POST` | `/api/auth/login` | Login and create session | No |
+| `GET` | `/api/auth/me` | Restore current user | Yes |
+| `POST` | `/api/auth/logout` | Clear session cookie | No |
+| `POST` | `/api/monitors` | Create monitor | Yes |
+| `GET` | `/api/monitors` | List/search monitors | Yes |
+| `GET` | `/api/monitors/:id` | Monitor details | Yes |
+| `PATCH` | `/api/monitors/:id` | Update monitor | Yes |
+| `POST` | `/api/monitors/:id/check` | Run manual check | Yes |
+| `GET` | `/api/monitors/:id/checks` | Check history | Yes |
+| `GET` | `/api/monitors/:id/analytics` | Monitor analytics | Yes |
+| `POST` | `/api/monitors/:id/pause` | Pause scheduled checks | Yes |
+| `POST` | `/api/monitors/:id/resume` | Resume scheduled checks | Yes |
+| `DELETE` | `/api/monitors/:id` | Delete monitor and child records | Yes |
+| `GET` | `/api/incidents` | List incidents | Yes |
+| `GET` | `/api/incidents/:id` | Incident detail | Yes |
+| `GET` | `/api/analytics/overview` | Dashboard overview | Yes |
+
+See the [API reference](docs/api-reference.md) for query parameters and response shapes.
+
+## Screenshots
+
+![Pulse dashboard](docs/screenshots/application/dashboard.jpg)
+
+*Dashboard overview with real monitor and analytics data.*
+
+![Monitor details](docs/screenshots/application/monitor-details.jpg)
+
+*Monitor details, check history and analytics.*
+
+![Open incident](docs/screenshots/application/open-incident.jpg)
+
+*A confirmed open incident.*
+
+![Resolved incident](docs/screenshots/application/resolved-incident.jpg)
+
+*Resolved incident timeline.*
+
+![Mobile dashboard](docs/screenshots/application/mobile-dashboard.jpg)
+
+*Responsive dashboard at a mobile viewport.*
+
+## Security
+
+Pulse uses bcrypt password hashes, signed HS256 JWTs in HTTP-only `SameSite=Lax` cookies, process-local auth/manual-check rate limits, Helmet, credentialed CORS, origin rejection, bounded JSON parsing, Zod input validation and server-side ownership checks. URL checks and execution-time IP pinning reduce SSRF exposure. See the [internal security review](docs/security-review.md) for scope, findings and production boundaries.
+
+## Known limitations
+
+- The scheduler is process-local and the deployment supports one backend instance; there is no distributed lock or queue.
+- No email, external alerting or push notification is implemented.
+- There is no automated frontend test suite.
+- The application is not deployed; the live demo/deployment links are pending.
+- Check-based uptime is an observation estimate, not continuous or fixed-rate availability.
+- Frequent manual checks can bias the sample set.
+- MongoDB writes span multiple collections and are not atomic; the journal supports reconciliation but not exactly-once delivery.
+- A crash before the observation journal is staged can lose that observation.
+- MongoDB TTL deletion is asynchronous.
+- The demo service is development-only and uses in-memory state.
+- The monitor quota is checked before insertion, so concurrent creations can exceed it.
+
+## Future improvements
+
+- Add configurable email/webhook alerts and notification delivery history.
+- Move scheduling to a durable queue/leader election for multiple backend instances.
+- Add frontend unit and end-to-end tests.
+- Add rollups or a time-series store for high-volume analytics.
+- Add richer diagnostic categories and external status integrations.
+
+## AI Development Experience (Code0)
+
+> TODO: The prompt did not include the 3–5 Code0 task entries, and `AI_LOG.md` is absent from the codebase. `docs/code0-usage.md` says no Code0 usage is documented. Add the exact task entries here before submission; do not infer them from the repository.
+
+No Code0 task subsections can be completed without the missing entries. The required format for each entry is:
+
+**Task:** TODO  
+**What I asked Code0:** TODO  
+**How it helped:** TODO  
+**What I independently verified:** TODO  
+**Outcome:** TODO
+
+### Where Code0 was wrong or needed correction
+
+TODO: add actual Code0 mistakes or corrections from the missing task entries. No such interaction evidence is currently available.
+
+### My approach to AI-generated code
+
+I review, test, and understand everything I keep. AI-generated suggestions are checked against the actual codebase, validated with the smallest relevant test/build command, and adjusted when they conflict with repository behavior.
+
+Author: Raviraj Sonar
