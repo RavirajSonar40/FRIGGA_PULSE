@@ -108,3 +108,27 @@ All endpoints require authentication. List requests support page (default 1, max
 - GET /api/monitors/:id/incidents returns a paginated collection for an owned parent, or 404 for missing or foreign monitors.
 
 Each incident includes reason, status, startedAt, detectedAt, recoveredAt, resolvedAt, downtimeSeconds and monitor information containing _id, name and sanitized endpoint origin. The server validates ObjectId and query parameters; invalid input returns 400.
+
+## Analytics
+
+All routes require authentication. Monitor-specific routes return 404 for missing/foreign monitors. Query `range` accepts 1h, 24h (default), 7d and 30d only; unsupported inputs and unknown parameters return 400. The effectiveRange object contains requestedStart, start, end, range, bucketMs, retentionDays and retentionLimited. Timestamps are UTC; the interval is [start, end), clipped to retention. All percentage and latency values are numeric or null.
+
+### GET /api/analytics/overview
+
+Returns totalMonitors, activeMonitors, pausedMonitors, upMonitors, degradedMonitors, downMonitors and unknownMonitors (availability counts include active monitors only), common monitoring and incident metrics and up to 20 newest monitorSummaries. Each summary contains ID, name, sanitized endpoint origin, current status, pause state, latest observation, response time, last checked timestamp, check-based uptime and open incident indicator.
+
+### GET /api/monitors/:id/analytics
+
+Returns totalChecks, eligibleChecks, successfulChecks, failedChecks, slowChecks, healthyChecks, unclassifiedSuccessfulChecks, excludedChecks, uptimePercentage, averageResponseTimeMs, minimumResponseTimeMs, maximumResponseTimeMs, p95ResponseTimeMs, successfulLatencySampleCount, firstObservationAt and lastObservationAt. Incident metrics include incidentsStartedInRange, incidentsResolvedInRange, currentOpenIncident, currentOpenIncidents, averageObservedIncidentDurationSeconds, averageDetectionDelaySeconds and averageRecoveryConfirmationDelaySeconds.
+
+### GET /api/monitors/:id/analytics/latency
+
+Returns chronological buckets with bucketStart, bucketEnd, partial, successfulSampleCount and average/minimum/maximum/approximate P95 response time in milliseconds.
+
+### GET /api/monitors/:id/analytics/uptime
+
+Returns chronological buckets with bucketStart, bucketEnd, partial, totalChecks, eligibleChecks, healthyChecks, slowChecks, failedChecks, excludedChecks, unclassifiedSuccessfulChecks, uptimePercentage and classification.
+
+Bucket widths are 5 minutes (1h), 1 hour (24h), 6 hours (7d) and 1 day (30d). Buckets align to UTC and are clipped at partial range boundaries. Missing buckets have zero samples and null metrics. Classification is NO_DATA for no eligible samples, FAILED for observed target failures, DEGRADED for slow successes with no failures, UNKNOWN for unclassified legacy successes with no known failures/slow observations, and HEALTHY otherwise. A FAILED bucket may include failures below the incident threshold.
+
+Uptime is successful eligible checks / eligible checks × 100 and is null when the denominator is zero. Valid HTTP 2xx responses (slow included) and genuine target failures are eligible; policy-blocked or unclassified non-availability outcomes are excluded. Unpublished checks and unapplied journal entries are omitted. Latency uses successful HTTP observations only; P95 uses MongoDB approximate aggregation. Historical isSlow values are captured at observation time; missing legacy values remain unclassified. Average observed incident duration and recovery confirmation delay use incidents resolved within the range; detection delay uses incidents started within the range. Open incidents are a current metric, independent of the range.

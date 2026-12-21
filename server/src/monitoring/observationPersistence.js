@@ -8,7 +8,7 @@ function conflict() {
 }
 
 export async function stageObservation(monitor, version, result) {
-  const check = new HealthCheck({ ...result, monitorId: monitor.id });
+  const check = new HealthCheck({ ...result, monitorId: monitor.id, analyticsCommitted: false });
   await check.validate();
   if (monitor.lastCheckedAt && check.checkedAt < monitor.lastCheckedAt) throw conflict();
   const { state, transition } = evaluateState(monitor, check);
@@ -57,18 +57,23 @@ export async function applyPendingObservation(monitor, pending = monitor.pending
   const checkId = pending.check._id;
   let check = await HealthCheck.findById(checkId);
   if (!check) {
-    try { check = await HealthCheck.create(pending.check); }
+    try { check = await HealthCheck.create({ ...pending.check, analyticsCommitted: false }); }
     catch (error) {
       if (error.code !== 11000) throw error;
       check = await HealthCheck.findById(checkId);
       if (!check) throw error;
     }
   }
-  await applyIncident(monitor._id, pending.transition);
-  const applied = await Monitor.updateOne({ _id: monitor._id, __v: monitor.__v, 'pendingObservation.check._id': checkId }, {
-    $set: { ...pending.state, pendingObservation: null },
-  });
-  if (!applied.matchedCount) throw conflict();
+  const filter = { _id: monitor._id, __v: monitor.__v, 'pendingObservation.check._id': checkId };
+  if (!pending.applied) {
+    await applyIncident(monitor._id, pending.transition);
+    const applied = await Monitor.updateOne(filter, { $set: { ...pending.state, 'pendingObservation.applied': true } });
+    if (!applied.matchedCount) throw conflict();
+  }
+  // Only publish a sample after the monitor and incident transition have been applied.
+  await HealthCheck.updateOne({ _id: checkId, monitorId: monitor._id }, { $set: { analyticsCommitted: true } });
+  const cleared = await Monitor.updateOne(filter, { $set: { pendingObservation: null } });
+  if (!cleared.matchedCount) throw conflict();
   return check;
 }
 

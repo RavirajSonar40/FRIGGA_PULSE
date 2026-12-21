@@ -13,6 +13,7 @@ const schema = new mongoose.Schema({
   monitorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Monitor', required: true },
   success: { type: Boolean, required: true },
   isSlow: { type: Boolean, default: false },
+  analyticsCommitted: { type: Boolean, select: false },
   statusCode: { type: Number, default: null, min: 100, max: 599, validate: value => value === null || Number.isInteger(value) },
   responseTimeMs: { type: Number, required: true, min: 0 },
   errorType: { type: String, default: null, trim: true, maxlength: 80, match: /^[A-Za-z0-9_-]+$/ },
@@ -22,7 +23,7 @@ const schema = new mongoose.Schema({
   },
   checkedAt: { type: Date, required: true },
   expiresAt: { type: Date, required: true },
-}, { collection: 'health_checks' });
+}, { collection: 'health_checks', toJSON: { transform: (_doc, result) => { delete result.analyticsCommitted; return result; } } });
 
 schema.pre('validate', function () {
   if (this.checkedAt && (this.isNew || this.isModified('checkedAt'))) {

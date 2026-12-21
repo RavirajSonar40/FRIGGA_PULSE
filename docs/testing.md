@@ -62,3 +62,22 @@ The history count remained four over a 17-second pause. After resume and backend
 | Healthy HTTP 200, 2.39 ms | UP | Incident resolved; observed downtime 16.934 s |
 
 Additional failures during the first outage preserved the original incident. A subsequent outage opened a distinct incident, which remained OPEN when paused. Resuming with healthy mode resolved that second incident after two scheduled successes, with 81.199 s observed downtime including the pause and 15.113 s recovery confirmation delay. The real browser rendered both incident statuses, status filtering, timestamps, progress, paused state, and the open incident detail refreshed to RESOLVED. API deletion removed the monitor and all related health checks and incidents. The dedicated smoke database was removed after verification.
+
+## Phase 6 verification
+
+- Vitest: 11 test files, 215 tests passed, including all 201 prior tests. Added deterministic aggregation and utility tests for successful, failed, slow, excluded and absent observations, approximate P95, historical classification, ranges and partial UTC buckets, retention, incident durations/delays, ownership, deleted monitors, paused history, stable check IDs and failed publication reconciliation.
+- Environment validation, production build (5.97 s) and dependency audit passed. The chart bundle is lazy-loaded; npm audit reported zero vulnerabilities.
+- Live smoke verification used the existing demo service, an isolated database and manual checks with scheduled polling disabled to keep the sample set deterministic.
+
+| Persisted observation | HTTP status | Latency |
+| --- | ---: | ---: |
+| Healthy | 200 | 5.86 ms |
+| Slow successful | 200 | 1216.50 ms |
+| Failure | 503 | 2.15 ms |
+| Failure | 503 | 1.51 ms |
+| Recovery success | 200 | 1.67 ms |
+| Confirming recovery success | 200 | 1.59 ms |
+
+The API returned 6 total and eligible checks, 4 successful, 2 failed, 1 slow and 0 excluded. Check-based uptime was 66.6667% (4/6). Successful latency statistics used 4 samples with mean 306.405 ms, minimum 1.59 ms, maximum 1216.50 ms and approximate P95 1216.50 ms. The one resolved incident had observed duration 0.070 s, detection delay 0.038 s and recovery confirmation delay 0.029 s. The dashboard returned two active monitors, one UP and one UNKNOWN. An empty monitor returned null uptime/latency. The 1h latency response returned 13 buckets and 30d availability returned 31, including no-data periods.
+
+The browser rendered the overview, real latency chart, availability bar, time-range changes and empty-monitor no-data messages. Cross-user analytics access returned 404 and the foreign overview had zero monitors/checks. Restarting the backend preserved the sample count, uptime, average, P95 and incident count. The smoke database was removed after API deletion and verified child-record cleanup.

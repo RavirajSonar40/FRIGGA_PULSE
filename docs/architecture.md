@@ -1,6 +1,6 @@
 # Architecture
 
-Pulse uses a modular monolith with a React client, Express API and MongoDB. Application creation, configuration, database startup and feature modules remain separate. Phase 5 evaluates confirmed availability and automatically manages incidents from scheduled and manual observations.
+Pulse uses a modular monolith with a React client, Express API and MongoDB. Application creation, configuration, database startup and feature modules remain separate. Phase 6 adds on-demand analytics for owned monitors and incidents.
 
 ## Authentication flow
 
@@ -36,7 +36,7 @@ httpChecker.js resolves the URL for every check and validates every IP answer ag
 
 ## Persistence and lifecycle
 
-Before networking, a job writes a provisional nextCheckAt equal to start time plus timeout plus interval. On completion it stages the actual observation, stable check ID, proposed state and incident transition inside the monitor document. The worker writes the health check using that ID, creates or resolves the incident idempotently, then atomically applies the staged monitor state and clears the journal. A partial unique incident index protects the database from duplicate open incidents. A retry uses the original timestamp, ID and proposed state. It cannot increment counters twice. If history or incident persistence fails, the staged observation remains and the next due scheduler cycle, manual check or lifecycle edit/pause reconciles it before new work. Pending reconciliation runs from persisted schedules after restart, bounded by worker capacity; when scheduled monitoring is disabled, it occurs on manual checks or edits/pause. A crash before staging may lose an actual observation. Multi-collection changes remain visible independently until reconciliation succeeds.
+Before networking, a job writes a provisional nextCheckAt equal to start time plus timeout plus interval. On completion it stages the actual observation, stable check ID, proposed state and incident transition inside the monitor document. The worker writes the health check using that ID with analyticsCommitted=false, creates or resolves the incident idempotently, and atomically applies the staged monitor state with a journal applied flag. It then marks the sample analyticsCommitted=true and clears the journal. A partial unique incident index protects the database from duplicate open incidents. A retry uses the original timestamp, ID and proposed state and skips state application if the applied flag exists. If history, incident, state or publication persistence fails, the staged observation remains for reconciliation before new work. Pending reconciliation runs from persisted schedules after restart, bounded by worker capacity; when scheduled monitoring is disabled, it occurs on manual checks or edits/pause. A crash before staging may lose an actual observation. Multi-collection changes remain visible independently until reconciliation succeeds.
 
 Owned edits, pause, resume and deletion reserve an exclusive per-monitor mutation slot, cancel any active job before persistence, and wait for it to release its slot. If persistence already began, the mutation waits for the writes, then performs its change or cleanup. During the mutation no new check can begin. Cancellation does not write a target failure. Transitioning pause or resume resets incomplete counters and timestamps while preserving confirmed availability and open incidents. Resume schedules an immediate check. Changes to interval, timeout, latency, failure or recovery thresholds reset incomplete tracking. Cosmetic edits preserve tracking. Deletion removes child data and the parent journal under the same guard.
 
@@ -47,6 +47,14 @@ stateEvaluator.js is pure. Successful observations immediately classify non-DOWN
 SSRF_BLOCKED and unknown non-availability classifications are stored diagnostically while preserving confirmed state and clearing incomplete sequences. Internal failures, cancelled or stale checks never generate outage observations. A gap exceeding twice the configured interval plus timeout resets incomplete tracking when the next observation arrives. Open incidents survive gaps and no missed observations are synthesized. The API exposes the latest observation independently from confirmed availability.
 
 Incidents are read through the authenticated user's owned monitor IDs using bounded pagination. Detail ownership is checked through the parent monitor. Incident responses include monitor name and origin only, avoiding endpoint query strings and paths.
+
+## Analytics
+
+The analytics module first resolves the authenticated user's monitor IDs. Health-check aggregation matches those IDs, a single UTC half-open effective range and retained/committed records before grouping. A MongoDB facet produces overview totals and per-monitor summaries without querying each monitor separately. The existing monitorId/checkedAt indexes support range scans. Incident aggregation filters owned monitor IDs and relevant start/resolution timestamps or currently open status. The existing monitor indexes and partial open index remain unchanged.
+
+New observations are published to analytics only after state and incident evaluation. Legacy observations without an analyticsCommitted flag are included unless their ID is in an unapplied journal. Unpublished health checks and incident transitions in unapplied journals are excluded. A journal whose state was applied but publication failed is retried without incrementing counters. Standalone reads can reflect different collection versions during concurrent writes; the API uses a common reference time but no cross-collection snapshot guarantee.
+
+MongoDB computes latency averages, min/max and P95 (approximate t-digest, bounded memory), and UTC dateTrunc groups historical time buckets. Node fills the small bounded bucket series after aggregation. No raw historical result set is loaded into the application. On-demand queries scan matching retained observations and may become expensive as monitoring volume grows; no rollups or extra infrastructure are used.
 
 Shutdown stops polling, rejects new checks, cancels active networking and waits for jobs within the configured deadline before disconnecting MongoDB. The process exits on exceeded shutdown deadline.
 

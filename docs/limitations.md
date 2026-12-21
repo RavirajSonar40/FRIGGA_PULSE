@@ -1,6 +1,6 @@
 # Limitations
 
-Phase 5 provides confirmed availability, automatic incident detection, recovery confirmation and incident history. Notifications and advanced uptime analytics remain future work.
+Phase 6 provides confirmed availability, incidents and on-demand check-based analytics. Notifications and production deployment remain future work.
 
 - Clearing the browser cookie on logout does not revoke a previously stolen JWT. Tokens expire after the configured duration; each authenticated request checks that the user still exists.
 - SameSite=Lax cookies are intended for same-site deployments; production requires HTTPS and preferably same-origin deployment.
@@ -14,5 +14,8 @@ Phase 5 provides confirmed availability, automatic incident detection, recovery 
 - Monitoring persistence spans multiple documents. The durable monitor journal records observation identity and transition before child writes, allowing bounded retry after partial writes. A process crash before staging can lose an observation; independent writes may be visible before reconciliation. There is no exactly-once or atomic multi-collection guarantee.
 - Scheduling is completion-based rather than fixed-rate; polling intervals, capacity and timeouts affect when the next check executes.
 - The demo service uses loopback and in-memory state and is excluded from production deployment.
+- Check-based uptime estimates the proportion of eligible observations. It cannot infer continuous availability or fill monitoring gaps, and monitors with different check frequencies contribute different sample weights.
+- P95 is an approximate t-digest percentile. Legacy successes with missing isSlow are classified as unknown rather than retroactively applying current thresholds.
+- Analytics scan retained indexed history on demand; long ranges and larger monitoring volume can increase query cost. The common UTC range is clipped by health-check retention. MongoDB reads are not atomic across monitor, check and incident collections.
 - Excessive gaps (more than twice the interval plus timeout) reset incomplete sequences at the next observation. Confirmed open incidents remain open. Observed incident duration can include unobserved time and cannot establish continuous availability during downtime or pauses.
 - URL changes are blocked while any retained health-check or incident history exists. After TTL expiry, only remaining history can establish that constraint.

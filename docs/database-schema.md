@@ -46,6 +46,7 @@ Indexes: `{ userId: 1, createdAt: -1 }` for owned monitors and `{ isPaused: 1, n
 | monitorId | Required ObjectId referencing Monitor |
 | success | Required boolean |
 | isSlow | Boolean, default false; true only for successful checks above the captured latency threshold |
+| analyticsCommitted | Internal publication flag; new checks are false until their state/incident transition is applied, then true. Legacy missing flags remain eligible unless an unapplied journal references the check. |
 | statusCode | Nullable integer, HTTP 100–599 |
 | responseTimeMs | Required non-negative number |
 | errorType | Nullable short machine-readable string |

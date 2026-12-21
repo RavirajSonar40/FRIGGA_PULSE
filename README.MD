@@ -1,6 +1,6 @@
 # Pulse
 
-Pulse is an API monitoring and uptime tracking platform. Phase 5 adds confirmed availability, consecutive outage/recovery detection and incident history to real scheduled and manual monitoring.
+Pulse is an API monitoring and uptime tracking platform. Phase 6 adds check-based uptime, latency, incident analytics and dashboard/monitor visualizations to real scheduled and manual monitoring.
 
 ## Prerequisites
 
@@ -50,6 +50,8 @@ Monitor configuration accepts public HTTP(S) endpoints, with GET as the supporte
 Pulse supports one running backend instance. Scheduled and manual checks share an in-process capacity limit and per-monitor execution coordination. Database writes use standalone MongoDB and are not multi-collection atomic.
 
 Confirmed availability changes to UP or DEGRADED on successful checks unless a DOWN monitor still needs recovery confirmation. Consecutive target failures open an incident at the configured threshold. Consecutive healthy or slow successes resolve the outage. Pauses, relevant configuration edits and excessive gaps reset incomplete sequences. Incident downtime is based on observed timestamps and may include unobserved periods.
+
+Dashboard and monitor details support 1h, 24h, 7d and 30d analytics. Uptime is successful eligible checks divided by eligible checks, with slow successes included and security-blocked observations excluded. Missing data is unavailable rather than 100% uptime or zero latency. Latency statistics use successful HTTP observations only; P95 is MongoDB's approximate percentile. All ranges are UTC and limited by configured health-check retention.
 
 ## Local demo service
 

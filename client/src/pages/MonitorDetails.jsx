@@ -6,6 +6,7 @@ import StatusBadge from '../components/monitors/StatusBadge.jsx';
 import { monitorService } from '../services/monitor.service.js';
 import { incidentService } from '../services/incident.service.js';
 import IncidentTable from '../components/incidents/IncidentTable.jsx';
+import MonitorStats from '../components/monitors/MonitorStats.jsx';
 
 export default function MonitorDetails() {
   const { id } = useParams();
@@ -113,6 +114,7 @@ function MonitorDetailsContent({ id }) {
             </div>}
           {confirming && <div role="alert" className="mt-5 rounded-md border border-red-200 bg-red-50 p-4"><p className="text-sm font-medium text-red-800">Delete {monitor.name} and its related records?</p><div className="mt-3 flex gap-2"><button disabled={busy} onClick={() => runAction('delete')} className="rounded-md bg-red-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-60">Confirm deletion</button><button disabled={busy} onClick={() => setConfirming(false)} className="rounded-md border border-red-200 bg-white px-3 py-2 text-sm font-medium">Cancel</button></div></div>}
         </section>}
+        {!loading && monitor && <MonitorStats id={id} />}
         {!loading && monitor && <section className="mt-5 rounded-xl border bg-card p-6 shadow-sm sm:p-8">
           <h2 className="text-xl font-semibold">Latest observation</h2>
           <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
