@@ -20,6 +20,19 @@ describe('Deterministic availability evaluation', () => {
     expect(c).toMatchObject({state:{status:'DOWN',consecutiveFailures:3},transition:{type:'open',startedAt:time,detectedAt:new Date(+time+2000)}});
     expect(evaluateState({...base,...c.state},failure).state.consecutiveFailures).toBe(3);
   });
+  it('counts a timeout toward the threshold and opens an incident with reason TIMEOUT', () => {
+    const monitor = { ...base, status: 'UP', failureThreshold: 2 };
+    const first = evaluateState(monitor, failure);
+    const checkedAt = new Date(+time + 1000);
+    const second = evaluateState({ ...monitor, ...first.state, lastCheckedAt: time }, {
+      success: false, errorType: 'TIMEOUT', checkedAt,
+    });
+
+    expect(second).toMatchObject({
+      state: { status: 'DOWN', consecutiveFailures: 2 },
+      transition: { type: 'open', reason: 'TIMEOUT', startedAt: time, detectedAt: checkedAt },
+    });
+  });
   it('requires consecutive recovery and accepts a slow successful final check', () => {
     const a=evaluateState({...base,status:'DOWN'},success);
     expect(a).toMatchObject({state:{status:'DOWN',consecutiveSuccesses:1,firstRecoveryAt:time},transition:null});

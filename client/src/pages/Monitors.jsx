@@ -31,7 +31,7 @@ export default function Monitors() {
 
   const pagination = data?.pagination;
   return (
-    <main>
+    <main className="min-w-0 max-w-full overflow-x-hidden">
       <PageHeader title="Monitors" description="Manage the endpoints you want to track. Availability reflects confirmed state; paused monitors are listed separately."
         actions={!creating && (
           <button type="button" onClick={() => setCreating(true)} className="flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground">
@@ -42,7 +42,7 @@ export default function Monitors() {
         <h2 id="create-monitor-heading" className="mb-4 text-lg font-semibold">Create monitor</h2>
         <MonitorForm onSubmit={create} onCancel={() => setCreating(false)} />
       </section>}
-      <section className="mt-5 overflow-hidden rounded-xl border bg-card shadow-sm" aria-label="Monitors list">
+      <section className="mt-5 min-w-0 max-w-full overflow-hidden rounded-xl border bg-card shadow-sm" aria-label="Monitors list">
         <form aria-label="Filter monitors" onSubmit={event => { event.preventDefault(); changeFilter('search', search.trim()); }} className="flex flex-wrap items-end gap-3 p-4">
           <div className="flex min-w-48 flex-1 flex-col gap-1">
             <label htmlFor="search" className="text-xs font-medium">Search</label>

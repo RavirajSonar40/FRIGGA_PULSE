@@ -4,8 +4,8 @@ import { formatMetric } from '../charts/MetricCard.jsx';
 
 export default function MonitorTable({ monitors }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+    <div className="max-w-full overflow-x-auto">
+      <table className="w-full min-w-[680px] text-left text-sm">
         <thead className="bg-muted text-muted-foreground"><tr>
           <th scope="col" className="px-4 py-3 font-medium">Monitor</th>
           <th scope="col" className="px-4 py-3 font-medium">Availability</th>
