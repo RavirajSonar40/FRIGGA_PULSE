@@ -60,7 +60,7 @@ Pulse lets users register endpoints, run scheduled health checks, measure respon
 | Auth | bcrypt, JSON Web Tokens, HTTP-only cookies |
 | Testing | Vitest, Supertest |
 | Tooling | npm workspaces, Docker Compose, concurrently |
-| AI tool | Code0 — usage details are pending; see [Code0 usage](docs/code0-usage.md) |
+| AI tool | Code0 — see [AI Development Experience](#ai-development-experience-code0) |
 
 ## Architecture
 
@@ -379,22 +379,52 @@ Pulse uses bcrypt password hashes, signed HS256 JWTs in HTTP-only `SameSite=Lax`
 
 ## AI Development Experience (Code0)
 
-> TODO: The prompt did not include the 3–5 Code0 task entries, and `AI_LOG.md` is absent from the codebase. `docs/code0-usage.md` says no Code0 usage is documented. Add the exact task entries here before submission; do not infer them from the repository.
+I used the **Code0 VS Code extension** during the review and hardening phase of Pulse, mainly to understand and audit the code, find edge cases, and add test coverage. I treated Code0 as a reviewer and assistant, not as a source of code I accept blindly. Every finding was checked against the real code or by running tests, and I only kept changes I could explain.
 
-No Code0 task subsections can be completed without the missing entries. The required format for each entry is:
+### Code0 tasks
 
-**Task:** TODO  
-**What I asked Code0:** TODO  
-**How it helped:** TODO  
-**What I independently verified:** TODO  
-**Outcome:** TODO
+#### 1. Reviewing the check flow (PR Reviewer)
 
-### Where Code0 was wrong or needed correction
+- **What I asked:** Trace how a check moves from the scheduler to an incident.
+- **How Code0 helped:** It produced a four-stage walkthrough (scheduler, checker, journal, incident) with links to the relevant files.
+- **What I verified:** I read each linked file and traced the flow myself. This walkthrough is the basis of the Architecture section above.
+- **Outcome:** Clear documentation of the scheduler, observation journal, and incident evaluation.
 
-TODO: add actual Code0 mistakes or corrections from the missing task entries. No such interaction evidence is currently available.
+#### 2. Incident edge-case review (Bug Hunter)
+
+- **What I asked:** Look for consistency problems in the incident logic.
+- **How Code0 helped:** It raised four candidate issues: analytics dropping an open incident during a pending recovery write, incident endpoints briefly disagreeing with monitor state during a partial write, a stale snapshot risk when two engines share a database, and the recovery-gap boundary.
+- **What I verified:** I reproduced the first three with model stubs against the real service code and checked the recovery-gap boundary directly on the evaluator (a success at exactly 65,000 ms still resolves; at 65,001 ms a fresh recovery streak starts). The 10 MongoDB-backed integration tests passed, including partial-write reconciliation and pause/resume. The two-engine case is verified only at the staging path, not in a real two-engine MongoDB run.
+- **Outcome:** The findings are documented under Known Limitations rather than patched in a rush.
+
+#### 3. Timeout regression test (Test Writer)
+
+- **What I asked:** Add a test proving a timeout can complete a failure streak and open an incident.
+- **How Code0 helped:** It wrote a test where a monitor one failure short of its threshold receives a `TIMEOUT`, moves to `DOWN`, and opens an incident with reason `TIMEOUT` and the expected timestamps.
+- **What I verified:** I removed `TIMEOUT` from the failure set in an in-memory copy of the evaluator and confirmed the new test fails. 85 focused unit tests pass.
+- **Outcome:** One new regression test in `stateEvaluator.test.js`, which was the only file edited in this review.
+
+#### 4. SSRF protection review (Security Reviewer)
+
+- **What I asked:** Review the SSRF controls for bypasses.
+- **How Code0 helped:** It checked blocked IPv6 and IPv4-mapped addresses, decimal IPv4 normalization, mixed public/private DNS answers, IP pinning, and redirects to private addresses (3xx responses are classified `HTTP_REDIRECT` and never followed).
+- **What I verified:** I confirmed the existing tests pass and that the same validator is used at monitor creation and at check time. Code0 noted that the checker's own tests have no dedicated decimal-IPv4 case since it shares the validator.
+- **Outcome:** No confirmed bypass found.
+
+#### 5. Documentation review (PR Reviewer)
+
+- **What I asked:** Review the README and code comments for accuracy.
+- **How Code0 helped:** It found that the README did not say every observation is journaled, did not describe the direct move from `UP` to `DEGRADED` on a slow success, and mixed up check-data retention with incident history.
+- **What I verified:** I checked each point against the code before editing.
+- **Outcome:** README corrected, and the persistence comment now states that the commit flag controls analytics visibility.
+
+### Where Code0 fell short
+
+- The MongoDB-backed integration tests could not run until I fixed my local MongoDB setup, so that part of the review depended on me.
+- One finding (two engines sharing a database) is verified only at the staging path.
 
 ### My approach to AI-generated code
 
-I review, test, and understand everything I keep. AI-generated suggestions are checked against the actual codebase, validated with the smallest relevant test/build command, and adjusted when they conflict with repository behavior.
+I used Code0 to speed up understanding and review, not to replace it. I read the code it pointed to, reproduced its findings with tests or stubs, broke the code on purpose to confirm tests fail when they should, and only kept changes I can explain.
 
 Author: Raviraj Sonar
