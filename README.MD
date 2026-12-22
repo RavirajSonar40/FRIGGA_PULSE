@@ -6,7 +6,10 @@ Pulse lets users register endpoints, run scheduled health checks, measure respon
 
 ## Live demo
 
-- Deployed application: not deployed
+- Deployed application: [Pulse](https://frigga-pulse-lgvf.onrender.com)
+- API health: [Pulse health endpoint](https://frigga-pulse-lgvf.onrender.com/api/health)
+- Demo controls: [Pulse demo service](https://pulse-demo-88rq.onrender.com/)
+- Demo monitor target: [Demo health endpoint](https://pulse-demo-88rq.onrender.com/health)
 
 ## Features
 
@@ -408,13 +411,12 @@ Pulse uses bcrypt password hashes, signed HS256 JWTs in HTTP-only `SameSite=Lax`
 - The scheduler is process-local and the deployment supports one backend instance; there is no distributed lock or queue.
 - No email, external alerting or push notification is implemented.
 - There is no automated frontend test suite.
-- The application is not deployed; the live demo/deployment links are pending.
 - Check-based uptime is an observation estimate, not continuous or fixed-rate availability.
 - Frequent manual checks can bias the sample set.
 - MongoDB writes span multiple collections and are not atomic; the journal supports reconciliation but not exactly-once delivery.
 - A crash before the observation journal is staged can lose that observation.
 - MongoDB TTL deletion is asynchronous.
-- The demo service is development-only and uses in-memory state.
+- The demo service uses in-memory state and resets to Healthy when it restarts.
 - The monitor quota is checked before insertion, so concurrent creations can exceed it.
 
 ## Future improvements
