@@ -6,7 +6,6 @@ Pulse lets users register endpoints, run scheduled health checks, measure respon
 
 ## Live demo
 
-- Demo video: [VIDEO LINK]
 - Deployed application: not deployed
 
 ## Features
