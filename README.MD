@@ -283,6 +283,55 @@ Invoke-RestMethod -Method Post http://127.0.0.1:4000/mode/down
 
 To reproduce an outage, create a monitor with a 15-second interval, 5000 ms timeout, 500 ms latency threshold, failure threshold 2 and recovery threshold 2. Set healthy, wait for `UP`, switch to slow for `DEGRADED`, switch to down and wait for the second failure to open `DOWN`, then restore healthy and wait for two successes to resolve the incident.
 
+## Deploying on Render with MongoDB Atlas
+
+Pulse uses one Render Web Service for both the React frontend and Express API. The production API serves the built files in `client/dist`. The controllable demo endpoint is a second Web Service from this same repository.
+
+### 1. Prepare Atlas
+
+Create an Atlas database user and copy the cluster's **Drivers / Node.js** connection string. Replace its password placeholder with that user's password. Keep the full URI private. In Atlas **Network Access → IP Access List**, add the outbound IP ranges shown under **Connect → Outbound** on the Pulse Render service. Add every listed range; your own computer's IP alone will not allow Render to connect.
+
+### 2. Deploy Pulse
+
+In Render, create a **Free Web Service** connected to this repository's `main` branch. Leave **Root Directory** blank so npm workspaces use the repository root. Set:
+
+| Setting | Value |
+| --- | --- |
+| Language | Node |
+| Build Command | `npm ci --include=dev && npm run build` |
+| Start Command | `npm run start -w server` |
+| Health Check Path | `/api/health` |
+
+Add these environment variables in Render before the successful deploy:
+
+| Variable | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `PORT` | `10000` |
+| `VITE_API_BASE_URL` | `/api` |
+| `MONGODB_URI` | Atlas connection string with database-user credentials |
+| `JWT_SECRET` | Random secret of at least 32 characters |
+| `CLIENT_ORIGIN` | Exact HTTPS URL assigned to this Pulse service, with no trailing slash |
+| `ALLOW_DEMO_SERVICE` | `false` |
+
+Render shows the service URL after creating the service, even if its first start fails. Copy that URL into `CLIENT_ORIGIN`, then save the variable and redeploy. The frontend and API share that origin; the API is under `/api`. `NODE_ENV=production` makes npm omit build tools by default, so the build command explicitly includes dev dependencies. Generate a secret locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and never commit it. Once live, open the site and `/api/health`, then test registration and monitor creation.
+
+### 3. Deploy the controllable demo endpoint
+
+Create **another Free Web Service** from the same repository and `main` branch. Leave **Root Directory** blank and set:
+
+| Setting | Value |
+| --- | --- |
+| Language | Node |
+| Build Command | `npm ci --include=dev` |
+| Start Command | `npm run start -w demo-service` |
+
+Set `NODE_ENV=production`, `PORT=10000` and a separate random `DEMO_CONTROL_TOKEN` of at least 32 characters. Keep the token private. Do not use `/health` as this service's Render health-check path because the demo intentionally returns HTTP 503 in Down mode; use `/` if configuring a health check.
+
+After it is live, open the demo service's homepage (`https://<demo-service>.onrender.com/`) to choose Healthy, Slow or Down. Its control buttons prompt for `DEMO_CONTROL_TOKEN`. In Pulse, create a monitor for `https://<demo-service>.onrender.com/health`. The demo URL is public, so Pulse's normal public-URL validation accepts it. Keep `ALLOW_DEMO_SERVICE=false` on the Pulse service; the local `127.0.0.1` exception does not apply to the deployed demo.
+
+Render Free services spin down when idle. Scheduled monitoring pauses while Pulse sleeps, and the demo service's in-memory mode resets to Healthy when it restarts. This setup is useful for an interactive demonstration, not continuous uptime measurement.
+
 ## Testing
 
 Run the server test suite from the repository root:
